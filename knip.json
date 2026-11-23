@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["steiger.config.mjs"],
+  "entry": ["steiger.config.mjs", "workbox-config.js"],
   "ignoreDependencies": ["expo-updates"]
 }

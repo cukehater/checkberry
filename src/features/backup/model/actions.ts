@@ -34,7 +34,10 @@ export async function pickAndRestore(db: SQLiteDatabase): Promise<boolean> {
   if (picked.canceled) return false;
   let backup;
   try {
-    backup = parseBackup(await new File(picked.assets[0].uri).text());
+    const asset = picked.assets[0];
+    // 웹(PWA)은 expo-file-system이 없어 피커가 준 브라우저 File을 읽는다
+    const text = process.env.EXPO_OS === 'web' && asset.file ? await asset.file.text() : await new File(asset.uri).text();
+    backup = parseBackup(text);
   } catch (e) {
     notify('복원할 수 없어요', (e as Error).message);
     return false;

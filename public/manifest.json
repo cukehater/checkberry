@@ -1,0 +1,13 @@
+{
+  "short_name": "checkberry",
+  "name": "checkberry",
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#FDF8EC",
+  "background_color": "#FDF8EC"
+}

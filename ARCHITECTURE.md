@@ -92,7 +92,7 @@ import는 위에서 아래로만 한다. `pages`는 `features`, `entities`, `sha
 | `pnpm format`    | 포맷 자동 수정                                      |
 | `pnpm knip:fix`  | 안 쓰는 export·의존성 자동 정리(파일은 지우지 않음) |
 
-knip 예외는 두 가지뿐이다. `expo-updates`(오탐), `steiger.config.mjs`(entry로 등록). 다른 예외를 추가하기 전에 실제로 지울 수 있는 코드인지 먼저 확인한다.
+knip 예외는 세 가지뿐이다. `expo-updates`(오탐), `steiger.config.mjs`·`workbox-config.js`(entry로 등록). 다른 예외를 추가하기 전에 실제로 지울 수 있는 코드인지 먼저 확인한다.
 
 ## 알려진 함정
 
@@ -105,4 +105,6 @@ knip 예외는 두 가지뿐이다. `expo-updates`(오탐), `steiger.config.mjs`
 - **렌더 중 ref 읽기 금지.** eslint(React Compiler 규칙)가 렌더 중 `ref.current` 접근을 `Cannot access refs during render` 오류로 막는다. 렌더 결과에 영향을 주는 값(마지막으로 누른 칸, 방금 끝냈는지 등)은 `useState`로 둔다.
 - **시뮬레이터 경로.** `xcode-select`가 Command Line Tools를 가리켜서 `xcrun simctl`을 바로 못 찾는다. `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`를 붙인다. Expo Go가 예전 번들을 계속 보여 주면 `simctl terminate`로 Expo Go를 끄고 `simctl openurl ... exp://127.0.0.1:8081`로 다시 연다(CLAUDE.md 참고).
 - **rn-emoji-keyboard 패치.** RN 0.88에서 `InteractionManager`가 빠져 할 일 시트의 이모지 선택 창이 `runAfterInteractions` 오류로 깨진다. `patches/rn-emoji-keyboard@1.7.0.patch`(pnpm `patchedDependencies`)가 `setTimeout`으로 바꾼다. 버전을 올리면 패치가 아직 필요한지 확인한다.
+- **heroui-native 웹 패치.** `scroll-shadow.constants`가 모듈을 불러올 때 `Platform.constants.reactNativeVersion`을 읽는데 웹에는 `Platform.constants`가 없어 웹 앱이 첫 화면에서 죽는다. `patches/heroui-native@1.1.1.patch`가 `?.`를 붙인다. 버전을 올리면 패치가 아직 필요한지 확인한다.
+- **웹(PWA) 빌드.** expo-sqlite 웹은 wa-sqlite wasm과 SharedArrayBuffer를 써서 `Cross-Origin-Embedder-Policy: credentialless`, `Cross-Origin-Opener-Policy: same-origin` 헤더가 있어야 한다(`metro.config.js`가 개발 서버에 붙이고, 배포 서버에도 직접 설정한다). `lottie-react-native` 웹은 peer `@lottiefiles/dotlottie-react` 0.13.x가 있어야 번들된다. 웹은 `expo-file-system`이 없어 `snapshot()`은 아무것도 하지 않고, 백업 복원은 피커가 준 브라우저 `File`을 읽는다(내보내기는 웹에서 아직 확인하지 않았다). 서비스 워커는 `pnpm build:web`이 workbox로 만들고, `.pnpm` 점 폴더 아래 패키지 asset(wasm 등)은 glob이 못 찾아 `workbox-config.js`가 직접 precache 목록에 넣는다. `public/index.html`은 localhost에서는 서비스 워커를 등록하지 않는다.
 - **네이티브 모듈 추가.** Expo Go에 없는 모듈이면 development build가 필요하다. 추가하기 전에 Expo SDK 58 문서에서 Expo Go 포함 여부를 확인한다.

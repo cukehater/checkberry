@@ -18,6 +18,7 @@ pnpm test src/entities/habit    # tests under one path
 pnpm test -t 'streak'           # tests whose name matches
 pnpm format                     # prettier --write .
 pnpm knip:fix                   # remove unused exports/deps (never deletes files)
+pnpm build:web                  # PWA: web export to dist/ + workbox service worker (host must send COOP/COEP headers, see ARCHITECTURE.md)
 npx expo install <pkg>          # add deps; append `-- -D` for devDependencies
 CI=1 npx expo export --platform ios --output-dir <tmp>   # build the JS bundle without a device
 ```
