@@ -48,9 +48,9 @@ export function StreakArt({
     if (reduce || (!loop && !playKey)) ref.current?.reset();
     else ref.current?.play();
   }, [playKey, loop, reduce, stage]);
-  return (
-    <LottieView ref={ref} source={STAGE_LOTTIE[stage]} autoPlay={false} loop={!!loop && !reduce} style={{ width: size, height: size }} />
-  );
+  // 웹 구현은 style을 무시하고 webStyle만 읽는다
+  const box = { width: size, height: size };
+  return <LottieView ref={ref} source={STAGE_LOTTIE[stage]} autoPlay={false} loop={!!loop && !reduce} style={box} webStyle={box} />;
 }
 
 /** 연속 기록 축하 토스트의 왼쪽 칩. 단계 알약 색 원 안에서 같은 단계 그림이 한 번 재생된다 */

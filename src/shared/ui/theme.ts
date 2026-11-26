@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useUniwind } from 'uniwind';
 
 // global.css 토큰과 같은 값. className을 못 쓰는 곳(아이콘 tint, SVG, 내비게이션 옵션, animated style)에서 쓴다
 const LIGHT = {
@@ -94,9 +94,12 @@ const DARK: typeof LIGHT = {
   raised: false,
 };
 
-/** 기기의 라이트·다크 설정에 맞는 색 */
+/** 지금 화면 모드가 다크인지. useColorScheme은 웹에서 설정의 라이트·다크를 따르지 않아(Uniwind가 웹에선 Appearance를 안 바꾼다) Uniwind 테마를 본다 */
+export const useIsDark = () => useUniwind().theme === 'dark';
+
+/** 지금 화면 모드(설정 또는 기기)에 맞는 색 */
 export function useColor() {
-  return useColorScheme() === 'dark' ? DARK : LIGHT;
+  return useIsDark() ? DARK : LIGHT;
 }
 
 // 라이트 모드 카드의 옅은 그림자(갈색 기운, --shadow-surface)

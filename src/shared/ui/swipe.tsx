@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { cn } from '../lib/utils';
 import { EASE, Icon, type IconName, useMotion } from './components';
-import { type A11yAction, a11yActionProps } from './sortable';
+import { type A11yAction, a11yActionProps, useSwallowClickAfterDrag } from './sortable';
 import { useColor } from './theme';
 
 // 행 너비의 이만큼 끌면 실행된다(넓은 화면에서도 엄지 한 번이면 되게 최대 120pt)
@@ -49,11 +49,13 @@ export function SwipeRow({
   const width = useSharedValue(360);
   const armed = useSharedValue(0);
   const threshold = () => Math.min(width.get() * RATIO, MAX_THRESHOLD);
+  const { ref: clickRef, mark: markDragged } = useSwallowClickAfterDrag();
 
   const pan = usePanGesture({
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
     runOnJS: true,
+    onActivate: markDragged,
     onUpdate: (e) => {
       // 동작이 없는 쪽으로는 고무줄처럼 조금만 끌린다
       const dx = e.translationX;
@@ -120,7 +122,9 @@ export function SwipeRow({
         </Animated.View>
       )}
       <GestureDetector gesture={pan}>
-        <Animated.View style={front}>{children}</Animated.View>
+        <Animated.View ref={clickRef} style={front}>
+          {children}
+        </Animated.View>
       </GestureDetector>
     </View>
   );

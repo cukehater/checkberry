@@ -91,7 +91,8 @@ export function DayPanel({
         height.set(e.nativeEvent.layout.height);
       }}
       className="flex-1 rounded-t-[32px] bg-card"
-      style={[shadow, SHADOW_UP, style]}
+      // 그림자 값은 한 객체로 준다. 웹은 배열 항목마다 따로 box-shadow로 바꿔 SHADOW_UP만 남으면 검은 테두리가 된다
+      style={[{ ...shadow, ...SHADOW_UP }, style]}
       role="region"
       accessibilityLabel={`${formatKo(date, today)} 할 일`}
     >

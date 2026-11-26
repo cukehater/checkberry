@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Image, useColorScheme, View } from 'react-native';
+import { Image, View } from 'react-native';
 import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Text } from './primitives';
 import { MARK } from './components';
+import { useIsDark } from './theme';
 
 const SPLASH_BG = require('../../../assets/images/splash-bg.jpg');
 
@@ -57,7 +58,7 @@ function DarkSplashBackground() {
  * 부모가 내리면 흐려지며 사라진다. 라이트는 꾸밈 그림(splash-bg), 다크는 같은 구성을 어두운 바닥 위 빛 원으로 그린다
  */
 export function BrandSplash({ holdMs = 700, onFinish }: { holdMs?: number; onFinish: () => void }) {
-  const dark = useColorScheme() === 'dark';
+  const dark = useIsDark();
 
   useEffect(() => {
     const id = setTimeout(onFinish, holdMs);

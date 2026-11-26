@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Image, ScrollView, useColorScheme, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pickAndRestore } from '@/features/backup';
 import { loadTheme } from '@/features/theme';
 import { setSetting } from '@/shared/db';
-import { ActionButton, IconChip, type IconName, ListGroup, notify, Separator, Text, useColor } from '@/shared/ui';
+import { ActionButton, IconChip, type IconName, ListGroup, notify, Separator, Text, useColor, useIsDark } from '@/shared/ui';
 
 // 스플래시와 같은 꾸밈 배경(원·베리 그림)과 앱 아이콘
 const BG = require('../../../../assets/images/splash-bg.jpg');
@@ -24,7 +24,7 @@ const FEATURES: [IconName, string, string][] = [
 export function WelcomePage() {
   const db = useSQLiteContext();
   const c = useColor();
-  const dark = useColorScheme() === 'dark';
+  const dark = useIsDark();
   // 아래 버튼 묶음 높이. 꾸밈 배경을 그 24pt 위에서 끝내 베리 그림이 '시작하기'와 겹치지 않게 한다
   const [footer, setFooter] = useState(0);
   const bottomInset = useSafeAreaInsets().bottom;

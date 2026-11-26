@@ -184,7 +184,9 @@ export function CalendarPage() {
           스크롤을 멈추며, 남은 자리를 패널이 채운다(패널 목록만 스크롤) */}
       <ScrollView
         ref={scrollRef}
-        className={open ? 'grow-0' : 'flex-1'}
+        className={open ? undefined : 'flex-1'}
+        // 열리면 달력 높이만큼만 차지한다. 웹 ScrollView 기본 flexGrow 1이 grow-0 클래스를 이겨서 style로 준다
+        style={open ? { flexGrow: 0 } : undefined}
         contentContainerStyle={open ? undefined : { paddingBottom: tabBarInset }}
         scrollEnabled={!open}
       >
@@ -232,7 +234,13 @@ export function CalendarPage() {
                             isToday && !isSelected ? 'bg-accent-soft' : 'bg-transparent',
                           )}
                         >
-                          {isSelected && <Animated.View entering={POP} className="absolute inset-0 rounded-full bg-accent" />}
+                          {/* 웹 reanimated는 entering을 단 뷰에 top을 인라인으로 박아, 패널이 열려 행이 줄면 원이 아래로 밀린다. 웹은 튀는 효과 없이 둔다 */}
+                          {isSelected && (
+                            <Animated.View
+                              entering={process.env.EXPO_OS === 'web' ? undefined : POP}
+                              className="absolute inset-0 rounded-full bg-accent"
+                            />
+                          )}
                           <Text
                             className={cn(
                               'text-[14px] font-medium tabular-nums',

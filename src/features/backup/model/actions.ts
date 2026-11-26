@@ -11,6 +11,15 @@ import * as Sharing from 'expo-sharing';
 import Papa from 'papaparse';
 
 async function share(name: string, content: string, mimeType: string, UTI: string) {
+  // 웹(PWA)은 expo-file-system·공유 시트가 없어 브라우저 다운로드로 내보낸다
+  if (process.env.EXPO_OS === 'web') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    return;
+  }
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();

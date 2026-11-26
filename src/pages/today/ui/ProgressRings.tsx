@@ -104,6 +104,7 @@ export function ProgressRings({
             autoPlay={!reduce}
             loop={!reduce}
             style={{ width: DONE_SIZE, height: DONE_SIZE }}
+            webStyle={{ width: DONE_SIZE, height: DONE_SIZE }}
           />
         ) : (
           // 개수는 옆 범례가 보여 주므로 가운데는 퍼센트만. 바뀌면 숫자가 굴러간다

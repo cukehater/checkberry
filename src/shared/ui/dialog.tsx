@@ -99,8 +99,8 @@ export function DialogHost() {
         entering={FadeIn.duration(FADE).reduceMotion(ReduceMotion.System)}
         className="flex-1 items-center justify-center bg-backdrop px-6"
       >
-        {/* 바깥을 누르면 취소(취소 버튼이 없으면 닫기만) */}
-        <Pressable className="absolute inset-0" onPress={() => close(cancel)} accessibilityLabel="닫기" />
+        {/* 바깥을 누르면 취소(취소 버튼이 없으면 닫기만). 웹 Modal은 첫 포커스를 이 배경에 줘서, 화면 전체 포커스 테두리를 끈다 */}
+        <Pressable className="absolute inset-0 outline-none" onPress={() => close(cancel)} accessibilityLabel="닫기" />
         {/* 카드 다이얼로그(surface-raised, 다크는 1pt 밝은 테두리): 왼쪽 정렬 제목·설명, 오른쪽 아래 44pt 알약 버튼.
             되돌릴 수 없는 동작이면 위에 휴지통 칩을 두고 그 버튼만 벽돌색으로 채운다. 메뉴면 목록 행 + 전체 폭 취소 */}
         <View

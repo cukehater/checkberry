@@ -598,7 +598,14 @@ export function EmptyState({
   const ink = habit ? c.accentInk : c.taskInk;
   return (
     <ListGroup className="items-center px-6 py-6">
-      <LottieView key={String(reduce)} source={EMPTY_ART[art]} autoPlay={!reduce} loop={!reduce} style={{ width: 112, height: 112 }} />
+      <LottieView
+        key={String(reduce)}
+        source={EMPTY_ART[art]}
+        autoPlay={!reduce}
+        loop={!reduce}
+        style={{ width: 112, height: 112 }}
+        webStyle={{ width: 112, height: 112 }}
+      />
       <Text className="mt-1.5 text-center text-[17px] leading-[22px] font-semibold" accessibilityRole="header">
         {title}
       </Text>

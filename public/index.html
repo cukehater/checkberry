@@ -27,6 +27,15 @@
         overflow: hidden;
       }
       /* These styles make the root element full-height */
+      /* 여러 줄 입력칸(메모)의 브라우저 크기 조절 손잡이를 숨긴다 */
+      textarea {
+        resize: none;
+      }
+      /* 입력칸은 캐럿과 칸 자체 테두리로 포커스를 보여 준다(브라우저 기본 네모 테두리가 둥근 칸 안에 겹친다) */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
       #root {
         display: flex;
         height: 100%;

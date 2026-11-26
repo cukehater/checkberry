@@ -166,7 +166,8 @@ export function TaskRow({
             <Animated.View className="flex-1" style={bodyStyle}>
               <View>
                 <Text
-                  className="text-[16px] leading-[22px] font-medium"
+                  // 웹은 onTextLayout이 없어 줄마다 긋는 취소선을 못 그린다. 대신 글자 취소선(애니메이션 없음)
+                  className={cn('text-[16px] leading-[22px] font-medium', done && process.env.EXPO_OS === 'web' && 'line-through')}
                   numberOfLines={2}
                   onTextLayout={(e) => setLines(e.nativeEvent.lines)}
                 >
