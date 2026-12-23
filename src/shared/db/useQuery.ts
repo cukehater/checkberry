@@ -1,9 +1,25 @@
-import { addDatabaseChangeListener, useSQLiteContext, type SQLiteBindValue } from 'expo-sqlite';
+import { addDatabaseChangeListener, useSQLiteContext, type SQLiteBindValue, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
 /** SQL이 읽는 테이블 이름(FROM·JOIN 뒤). 이 테이블이 바뀔 때만 다시 읽는다 */
 export function tablesOf(sql: string): Set<string> {
   return new Set([...sql.matchAll(/\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)/gi)].map((m) => m[1].toLowerCase()));
+}
+
+// 마운트된 조회들의 다시 읽기 함수
+const loaders = new Set<() => void>();
+
+/**
+ * 트랜잭션. 변경 알림은 커밋 전에 나가고 롤백은 알림이 없어서, 실패하면 조회들이 도중에 읽은 값(예: 비어 있는 목록)에 머문다.
+ * 롤백한 뒤 모든 조회를 다시 읽는다
+ */
+export async function transaction(db: SQLiteDatabase, task: () => Promise<void>) {
+  try {
+    await db.withTransactionAsync(task);
+  } catch (e) {
+    loaders.forEach((load) => load());
+    throw e;
+  }
 }
 
 /**
@@ -31,6 +47,7 @@ export function useQuery<T>(sql: string, params: SQLiteBindValue[] = []): T[] {
       });
     };
     load();
+    loaders.add(load);
     const sub = addDatabaseChangeListener((e) => {
       if (pending || !tables.has(e.tableName.toLowerCase())) return;
       pending = true;
@@ -38,6 +55,7 @@ export function useQuery<T>(sql: string, params: SQLiteBindValue[] = []): T[] {
     });
     return () => {
       alive = false;
+      loaders.delete(load);
       sub.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

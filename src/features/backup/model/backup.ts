@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { nowIso, SCHEMA_VERSION, snapshot } from '@/shared/db';
+import { nowIso, SCHEMA_VERSION, snapshot, transaction } from '@/shared/db';
 
 // 5-2-1 백업 JSON. 부모 테이블이 먼저 오도록 순서를 지킨다(복원 시 FK)
 const TABLES = ['settings', 'task_groups', 'habits', 'habit_logs', 'events'] as const;
@@ -33,6 +33,8 @@ export async function createBackup(db: SQLiteDatabase, appVersion: string): Prom
   return { format: 'justdoit-backup', schemaVersion: SCHEMA_VERSION, appVersion, exportedAt: nowIso(), tables };
 }
 
+const isRow = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /** 신뢰할 수 없는 파일 내용 → Backup. 형식이 틀리면 사용자에게 보일 메시지로 throw */
 export function parseBackup(text: string): Backup {
   let data: Backup;
@@ -41,14 +43,16 @@ export function parseBackup(text: string): Backup {
   } catch {
     throw new Error('백업 파일을 읽지 못했어요. checkberry에서 내보낸 JSON 파일인지 확인해 주세요.');
   }
-  if (data?.format !== 'justdoit-backup' || typeof data.schemaVersion !== 'number' || typeof data.tables !== 'object') {
+  if (data?.format !== 'justdoit-backup' || typeof data.schemaVersion !== 'number' || !isRow(data.tables)) {
     throw new Error('checkberry에서 만든 백업 파일이 아니에요.');
   }
   if (data.schemaVersion > SCHEMA_VERSION) throw new Error('더 새 버전의 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 다시 복원해 주세요.');
   // shortcut: schemaVersion이 낮은 백업 변환 함수는 스키마 v2가 생길 때 여기에 추가
   for (const t of TABLES) {
     if (!Array.isArray(data.tables[t])) throw new Error(`백업 파일에 ${TABLE_KO[t]} 데이터가 빠져 있어요.`);
+    if (!data.tables[t].every(isRow)) throw new Error(`백업 파일의 ${TABLE_KO[t]} 데이터가 손상됐어요.`);
   }
+  if (Number.isNaN(Date.parse(data.exportedAt))) throw new Error('백업 파일이 손상됐어요. 백업한 시각을 읽을 수 없어요.');
   return data;
 }
 
@@ -66,7 +70,7 @@ export async function restoreBackup(db: SQLiteDatabase, backup: Backup) {
     const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${t})`);
     columns[t] = new Set(info.map((c) => c.name));
   }
-  await db.withTransactionAsync(async () => {
+  await transaction(db, async () => {
     for (const t of [...TABLES].reverse()) await db.runAsync(`DELETE FROM ${t}`);
     for (const t of TABLES) {
       for (const row of backup.tables[t]) {

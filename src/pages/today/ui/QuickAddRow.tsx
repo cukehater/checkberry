@@ -3,17 +3,17 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { PRIORITY_NAME, PRIORITY_VALUE } from '@/entities/event';
-import { haptic, Icon, showMenu, useColor } from '@/shared/ui';
+import { haptic, Icon, showMenu, showToast, useColor } from '@/shared/ui';
 
 /**
  * 오늘 할 일 카드 맨 아래 바로 추가 입력칸. 추가 버튼이나 키보드 완료를 누르면 중요도 메뉴(높음·보통·낮음)가 뜨고,
- * 고르는 즉시 추가된다. 취소하면 적은 글자는 그대로 남는다. 추가 뒤에도 키보드를 열어 둬 연달아 적을 수 있다
+ * 고르는 즉시 추가된다. 취소하거나 저장에 실패하면 적은 글자는 그대로 남는다. 추가 뒤에도 키보드를 열어 둬 연달아 적을 수 있다
  */
 export function QuickAddRow({
   onAdd,
   placeholder = '오늘 할 일 바로 추가',
 }: {
-  onAdd: (title: string, priority: number) => void;
+  onAdd: (title: string, priority: number) => Promise<unknown>;
   placeholder?: string;
 }) {
   const c = useColor();
@@ -22,8 +22,11 @@ export function QuickAddRow({
 
   const add = (priority: number) => {
     haptic.check();
-    onAdd(trimmed, priority);
     setText('');
+    onAdd(trimmed, priority).catch(() => {
+      setText(trimmed);
+      showToast({ message: '추가하지 못했어요. 다시 시도해 주세요.', tone: 'error' });
+    });
   };
   const submit = () => {
     if (!trimmed) return;
@@ -48,6 +51,7 @@ export function QuickAddRow({
       <TextInput
         value={text}
         onChangeText={setText}
+        maxLength={200}
         placeholder={placeholder}
         placeholderTextColor={c.sub}
         selectionColor={c.accent}

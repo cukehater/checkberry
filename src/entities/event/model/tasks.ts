@@ -94,19 +94,23 @@ export function overlaps(task: { start_date: DateStr | null; end_date: DateStr |
 
 export type Repeat = 'daily' | 'weekly' | 'monthly';
 
-/** 매월: 같은 날짜, 그 달에 없는 날이면 마지막 날 */
-function addOneMonth(date: DateStr): DateStr {
-  const [y, m, d] = date.split('-').map(Number);
+/** 날짜(일) 부분 */
+export const dayOf = (date: DateStr) => Number(date.slice(8));
+
+/** 매월: 기준일(day)과 같은 날짜, 그 달에 없는 날이면 마지막 날 */
+function addOneMonth(date: DateStr, day: number): DateStr {
+  const [y, m] = date.split('-').map(Number);
   const first = `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}-01`;
-  return `${first.slice(0, 8)}${String(Math.min(d, daysInMonth(first))).padStart(2, '0')}`;
+  return `${first.slice(0, 8)}${String(Math.min(day, daysInMonth(first))).padStart(2, '0')}`;
 }
 
-const step = (date: DateStr, rule: Repeat) =>
-  rule === 'daily' ? addDays(date, 1) : rule === 'weekly' ? addDays(date, 7) : addOneMonth(date);
-
-/** 반복 할 일을 완료했을 때 옮겨 갈 날짜. 최소 한 번 넘기고, 오늘보다 뒤가 될 때까지 넘긴다 */
-export function nextOccurrence(start: DateStr, rule: Repeat, today: DateStr): DateStr {
-  let d = step(start, rule);
-  while (d <= today) d = step(d, rule);
+/**
+ * 반복 할 일을 완료했을 때 옮겨 갈 날짜. 최소 한 번 넘기고, 오늘보다 뒤가 될 때까지 넘긴다.
+ * day는 매월 반복의 기준일. 짧은 달에서 마지막 날로 줄어도 다음 달에는 기준일로 돌아온다
+ */
+export function nextOccurrence(start: DateStr, rule: Repeat, today: DateStr, day = dayOf(start)): DateStr {
+  const step = (date: DateStr) => (rule === 'monthly' ? addOneMonth(date, day) : addDays(date, rule === 'weekly' ? 7 : 1));
+  let d = step(start);
+  while (d <= today) d = step(d);
   return d;
 }

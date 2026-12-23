@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nowIso, uuidv7 } from '@/shared/db';
 import { addDays, type DateStr, diffDays, todayStr } from '@/shared/lib';
-import { earlyCompletion, nextOccurrence, type Repeat } from './tasks';
+import { dayOf, earlyCompletion, nextOccurrence, type Repeat } from './tasks';
 
 export type EventRow = {
   id: string;
@@ -17,6 +17,8 @@ export type EventRow = {
   today_order: number;
   /** 반복 규칙. 'daily' | 'weekly' | 'monthly', 반복 안 하면 null */
   rrule: Repeat | null;
+  /** 매월 반복이 다음 달로 옮겨 온 뒤의 원래 날짜(일). 아직 옮긴 적이 없거나 날짜를 직접 고쳤으면 null(시작일이 기준) */
+  repeat_day: number | null;
   /** 일찍 완료해서 기간을 줄였을 때 원래 시작·종료일. 아니면 null */
   planned_start: DateStr | null;
   planned_end: DateStr | null;
@@ -42,47 +44,42 @@ export type EventInput = {
   rrule: Repeat | null;
 };
 
-/** 저장하고 할 일 id를 돌려준다 */
-export async function saveEvent(
-  db: SQLiteDatabase,
-  id: string | null,
-  e: EventInput,
-  prevCompletedAt: string | null = null,
-  today: DateStr = todayStr(),
-) {
+/** 저장하고 할 일 id를 돌려준다. prev는 편집 중인 할 일(새 할 일이면 null) */
+export async function saveEvent(db: SQLiteDatabase, prev: EventRow | null, e: EventInput, today: DateStr = todayStr()) {
   const now = nowIso();
-  const completedAt = e.completed ? (prevCompletedAt ?? now) : null;
+  const completedAt = e.completed ? (prev?.completed_at ?? now) : null;
   const rrule = e.start_date ? e.rrule : null;
-  // 시트에서 지금 완료로 바꿨으면 목록 체크와 같게 기간을 완료일까지로 줄인다(FR-03)
-  const early = e.completed && !prevCompletedAt ? earlyCompletion(e, today) : null;
-  const start = early?.start_date ?? e.start_date;
-  const end = early?.end_date ?? (e.start_date ? (e.end_date ?? e.start_date) : null);
-  if (id) {
-    // 완료를 풀거나 날짜를 직접 고쳤으면 원래 기간 기록은 지운다. 완료 상태로 다른 값만 고치면 그대로 둔다
+  const endDate = e.start_date ? (e.end_date ?? e.start_date) : null;
+  const sameDates = !!prev && prev.start_date === e.start_date && (prev.end_date ?? prev.start_date) === endDate;
+  let dates = { start_date: e.start_date, end_date: endDate, planned_start: null as DateStr | null, planned_end: null as DateStr | null };
+  if (e.completed && !prev?.completed_at) {
+    // 시트에서 지금 완료로 바꿨으면 목록 체크와 같게 기간을 완료일까지로 줄인다(FR-03)
+    dates = { ...dates, ...earlyCompletion(e, today) };
+  } else if (sameDates && prev.planned_start) {
+    // 날짜를 고치지 않았으면 완료 상태에서는 원래 기간 기록을 지키고, 완료를 풀면 그 기간으로 되돌린다. 날짜를 고쳤으면 기록을 지운다
+    const { planned_start, planned_end } = prev;
+    dates = e.completed ? { ...dates, planned_start, planned_end } : { ...dates, start_date: planned_start, end_date: planned_end };
+  }
+  if (prev) {
     await db.runAsync(
       `UPDATE events SET title = ?, description = ?, start_date = ?, end_date = ?, priority = ?, group_id = ?,
-       completed_at = ?, rrule = ?, updated_at = ?,
-       planned_start = CASE WHEN ? THEN ? WHEN ? THEN planned_start ELSE NULL END,
-       planned_end = CASE WHEN ? THEN ? WHEN ? THEN planned_end ELSE NULL END
+       completed_at = ?, rrule = ?, repeat_day = ?, updated_at = ?, planned_start = ?, planned_end = ?
        WHERE id = ?`,
       e.title,
       e.description,
-      start,
-      end,
+      dates.start_date,
+      dates.end_date,
       e.priority,
       e.group_id,
       completedAt,
       rrule,
+      sameDates && rrule === 'monthly' ? prev.repeat_day : null,
       now,
-      early ? 1 : 0,
-      early?.planned_start ?? null,
-      e.completed ? 1 : 0,
-      early ? 1 : 0,
-      early?.planned_end ?? null,
-      e.completed ? 1 : 0,
-      id,
+      dates.planned_start,
+      dates.planned_end,
+      prev.id,
     );
-    return id;
+    return prev.id;
   }
   const max = await db.getFirstAsync<{ m: number | null }>('SELECT MAX(sort_order) AS m FROM events');
   const newId = uuidv7();
@@ -92,8 +89,8 @@ export async function saveEvent(
     newId,
     e.title,
     e.description,
-    start,
-    end,
+    dates.start_date,
+    dates.end_date,
     e.priority,
     e.group_id,
     completedAt,
@@ -106,13 +103,19 @@ export async function saveEvent(
   return newId;
 }
 
-/** 기간 길이를 유지한 채 시작일을 옮긴다 */
-export async function moveDates(db: SQLiteDatabase, ev: Pick<EventRow, 'id' | 'start_date' | 'end_date'>, start: DateStr) {
+/** 기간 길이를 유지한 채 시작일을 옮긴다. repeatDay는 매월 반복의 기준일(없으면 새 시작일이 기준) */
+export async function moveDates(
+  db: SQLiteDatabase,
+  ev: Pick<EventRow, 'id' | 'start_date' | 'end_date'>,
+  start: DateStr,
+  repeatDay: number | null = null,
+) {
   const span = ev.start_date && ev.end_date ? diffDays(ev.start_date, ev.end_date) : 0;
   await db.runAsync(
-    'UPDATE events SET start_date = ?, end_date = ?, updated_at = ? WHERE id = ?',
+    'UPDATE events SET start_date = ?, end_date = ?, repeat_day = ?, updated_at = ? WHERE id = ?',
     start,
     addDays(start, span),
+    repeatDay,
     nowIso(),
     ev.id,
   );
@@ -124,8 +127,9 @@ export async function moveDates(db: SQLiteDatabase, ev: Pick<EventRow, 'id' | 's
  */
 export async function toggleEvent(db: SQLiteDatabase, ev: EventRow, today: DateStr): Promise<DateStr | null> {
   if (ev.rrule && ev.start_date && !ev.completed_at) {
-    const next = nextOccurrence(ev.start_date, ev.rrule, today);
-    await moveDates(db, ev, next);
+    const day = ev.repeat_day ?? dayOf(ev.start_date);
+    const next = nextOccurrence(ev.start_date, ev.rrule, today, day);
+    await moveDates(db, ev, next, ev.rrule === 'monthly' ? day : null);
     return next;
   }
   const now = nowIso();

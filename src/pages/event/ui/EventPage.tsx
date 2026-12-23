@@ -14,8 +14,9 @@ import {
   restoreEvent,
   saveEvent,
   softDeleteEvent,
+  toggleTask,
 } from '@/entities/event';
-import { useQuery } from '@/shared/db';
+import { transaction, useQuery } from '@/shared/db';
 import { addDays, fieldErrors, formatDateTime, eulReul, formatMD, useFocusAfterTransition, useToday } from '@/shared/lib';
 import {
   ActionButton,
@@ -113,15 +114,15 @@ export function EventPage() {
     setEmojiOpen(true);
   };
 
-  const { close } = useSheetGuard(
+  const { close, once } = useSheetGuard(
     JSON.stringify([emoji, title, start, end, priority, groupId, newGroup, description, completed, rrule]),
     loaded,
   );
 
-  const errors = fieldErrors(eventSchema, { title, start, end });
+  const errors = fieldErrors(eventSchema, { emoji, title, start, end });
   const shown = attempts ? errors : {};
 
-  const save = async () => {
+  const save = once(async () => {
     setAttempts(attempts + 1);
     const first = Object.values(errors)[0];
     if (first) {
@@ -129,28 +130,37 @@ export function EventPage() {
       if (!errors.title) showToast({ message: first, tone: 'error' });
       return;
     }
-    const gid = newGroup.trim() ? await createGroup(db, newGroup.trim()) : groupId;
-    const savedId = await saveEvent(
-      db,
-      ev?.id ?? null,
-      {
-        title: joinEmoji(emoji, title.trim()),
-        description: description.trim() || null,
-        start_date: start || null,
-        end_date: start && end ? end : null,
-        priority,
-        group_id: gid,
-        completed,
-        rrule,
-      },
-      ev?.completed_at ?? null,
-      today,
-    );
+    // 반복 할 일을 지금 완료로 바꿨으면 목록에서 체크할 때처럼 다음 날짜로 넘긴다
+    const advance = !!ev && !ev.completed_at && completed && !!rrule && !!start;
+    let savedId = '';
+    // 저장이 실패하면 새 그룹도 남기지 않는다
+    await transaction(db, async () => {
+      const gid = newGroup.trim() ? await createGroup(db, newGroup.trim()) : groupId;
+      savedId = await saveEvent(
+        db,
+        ev,
+        {
+          title: joinEmoji(emoji, title.trim()),
+          description: description.trim() || null,
+          start_date: start || null,
+          end_date: start && end ? end : null,
+          priority,
+          group_id: gid,
+          completed: completed && !advance,
+          rrule,
+        },
+        today,
+      );
+    });
+    if (advance) {
+      const saved = await db.getFirstAsync<EventRow>('SELECT * FROM events WHERE id = ?', savedId);
+      if (saved) await toggleTask(db, saved, today);
+    }
     if (ev) return close();
     // FR-01: 새 할 일은 그 할 일이 보이는 탭으로 옮겨 잠시 강조한다. 오늘에 걸치면 오늘 탭, 아니면 할 일 탭
     const onToday = !!start && start <= today && (end || start) >= today;
     close({ pathname: onToday ? '/' : '/tasks', params: { highlight: savedId } });
-  };
+  });
 
   const remove = () => {
     if (!ev) return;

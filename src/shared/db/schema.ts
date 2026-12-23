@@ -89,6 +89,10 @@ const MIGRATIONS = [
   ALTER TABLE events ADD COLUMN today_order INTEGER NOT NULL DEFAULT 0;
   UPDATE events SET today_order = sort_order;
   `,
+  // 매월 반복의 원래 날짜(일). 31일 반복이 짧은 달 마지막 날(28·30일)로 옮겨 간 뒤에도 다음 달에 31일로 돌아오게 한다
+  `
+  ALTER TABLE events ADD COLUMN repeat_day INTEGER CHECK (repeat_day BETWEEN 1 AND 31);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

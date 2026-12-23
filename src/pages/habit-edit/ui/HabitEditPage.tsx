@@ -89,7 +89,7 @@ export function HabitEditPage({ id }: { id?: string }) {
     });
   }, [db, id]);
 
-  const { close } = useSheetGuard(JSON.stringify([name, icon, startDate, frequency, weekdays, weeklyTarget]), loaded);
+  const { close, once } = useSheetGuard(JSON.stringify([name, icon, startDate, frequency, weekdays, weeklyTarget]), loaded);
   // 통계는 저장된 습관 기준(편집 중인 값이 아니라). 단위는 배지와 같은 일·주
   const stats = habit
     ? (() => {
@@ -112,7 +112,7 @@ export function HabitEditPage({ id }: { id?: string }) {
   const errors = fieldErrors(habitSchema, { name, startDate, frequency, weekdays, weeklyTarget });
   const shown = attempts ? errors : {};
 
-  const save = async () => {
+  const save = once(async () => {
     setAttempts(attempts + 1);
     const first = Object.values(errors)[0];
     if (first) {
@@ -146,7 +146,7 @@ export function HabitEditPage({ id }: { id?: string }) {
     }
     await saveHabit(db, id ?? null, input);
     close();
-  };
+  });
 
   const toggleArchive = () => {
     if (!habit) return;
@@ -263,7 +263,7 @@ export function HabitEditPage({ id }: { id?: string }) {
                   // 그룹 칩과 같은 회색(sunken) 원, 고르면 베리
                   className={cn('h-11 flex-1 items-center justify-center rounded-full active:opacity-70', on ? 'bg-accent' : 'bg-default')}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
+                  aria-checked={on}
                   accessibilityLabel={`${w}요일`}
                 >
                   <Text className={cn('text-[15px] font-semibold', on && 'text-accent-foreground')}>{w}</Text>

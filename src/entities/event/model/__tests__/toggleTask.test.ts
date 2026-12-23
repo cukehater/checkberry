@@ -30,6 +30,7 @@ const task = (over: Partial<EventRow>): EventRow => ({
   sort_order: 0,
   today_order: 0,
   rrule: null,
+  repeat_day: null,
   planned_start: null,
   planned_end: null,
   ...over,

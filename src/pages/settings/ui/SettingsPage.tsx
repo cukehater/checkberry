@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { cn, diffDays, formatAgo, toDateStr, useToday } from '@/shared/lib';
 import {
   ActionButton,
   confirm,
+  goBack,
   Icon,
   IconChip,
   type IconName,
@@ -95,7 +95,7 @@ export function SettingsPage() {
     <ScrollView className="flex-1 bg-background" contentContainerClassName="px-4 pb-12" contentContainerStyle={{ paddingTop: top + 8 }}>
       <View className="mb-3 h-11 flex-row items-center">
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBack()}
           hitSlop={4}
           className="h-10 flex-row items-center gap-1 rounded-full bg-default pr-3.5 pl-2.5 active:opacity-70"
           accessibilityRole="button"
