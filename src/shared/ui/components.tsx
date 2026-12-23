@@ -342,14 +342,16 @@ export function Chip({
       onPress={onPress}
       hitSlop={{ top: 6, bottom: 6 }}
       className={cn(
-        'h-8 flex-row items-center gap-1 rounded-full px-3 active:opacity-70',
+        'h-8 max-w-full flex-row items-center gap-1 rounded-full px-3 active:opacity-70',
         on ? 'bg-accent-soft' : outline ? 'border border-border' : 'bg-default',
       )}
       accessibilityRole="button"
-      accessibilityState={{ selected: on }}
+      aria-selected={on}
     >
       {icon ?? (on && <Icon name="check" size={12} tint={c.accentInk} />)}
-      <Text className={cn('text-[14px] font-medium', on && 'text-accent-soft-foreground')}>{label}</Text>
+      <Text className={cn('shrink text-[14px] font-medium', on && 'text-accent-soft-foreground')} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -420,7 +422,7 @@ export function Segmented<T extends string>({
           hitSlop={{ top: 6, bottom: 6 }}
           className="h-9 min-w-14 flex-1 items-center justify-center px-1"
           accessibilityRole="tab"
-          accessibilityState={{ selected: i === found }}
+          aria-selected={i === found}
           accessibilityLabel={label}
         >
           <SegmentLabel pos={pos} index={i} label={label} size={n >= 5 ? 14 : 15} />
@@ -466,7 +468,7 @@ export function Check({ done, onPress, label, className }: { done: boolean; onPr
       onPressOut={() => scale.set(withTiming(1, { duration: fillMs, easing: EASE }))}
       className={cn('h-11 w-11 items-center justify-center', className)}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: done }}
+      aria-checked={done}
       accessibilityLabel={label}
     >
       <Animated.View className="h-6 w-6 items-center justify-center rounded-lg border-[1.5px]" style={box}>
@@ -715,7 +717,7 @@ export function Toggle({
       onPress={() => onValueChange(!value)}
       hitSlop={8}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      aria-checked={value}
       accessibilityLabel={accessibilityLabel}
     >
       <Animated.View className="h-[31px] w-[51px] justify-center rounded-full p-0.5" style={track}>

@@ -65,7 +65,9 @@ export function ProgressRings({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={`오늘 ${total}개 중 ${done}개 완료. 습관 ${habitsTotal}개 중 ${habitsDone}개, 할 일 ${tasksTotal}개 중 ${tasksDone}개`}
-      accessibilityValue={{ min: 0, max: 100, now: pct }}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${VIEW} ${VIEW}`}>
         <Circle cx={CENTER} cy={CENTER} r={R_OUT} fill="none" stroke={c.ringHabitSoft} strokeWidth={STROKE} />

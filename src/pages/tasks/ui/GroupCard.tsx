@@ -42,7 +42,7 @@ export function GroupCard({
         onPress={onToggle}
         onLongPress={onLongPress}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         accessibilityHint={onLongPress ? '길게 누르면 그룹 이름을 바꾸거나 삭제해요' : undefined}
       >
         <View className="min-h-[52px] flex-row items-center gap-2">

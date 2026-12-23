@@ -65,7 +65,7 @@ export function DatePicker({
                 onPress={() => onChange(d.id)}
                 className="h-10 flex-1 items-center justify-center"
                 accessibilityRole="button"
-                accessibilityState={{ selected: on, disabled: d.isDisabled }}
+                aria-selected={on}
                 accessibilityLabel={`${m}월 ${d.displayLabel}일 ${WEEKDAY_KO[d.date.getDay()]}요일${isToday ? ', 오늘' : ''}`}
               >
                 {inBand && (

@@ -63,6 +63,12 @@ export function HabitsPage() {
   useScrollToTop(scrollRef);
   const tabBarInset = useTabBarInset();
   const [start, setStart] = useState(weekStart(today));
+  // 켜 둔 채 주가 바뀌면, 이번 주를 보던 중일 때만 새 주로 따라간다(렌더 중 상태 조정)
+  const [seen, setSeen] = useState(today);
+  if (seen !== today) {
+    setSeen(today);
+    if (start === weekStart(seen)) setStart(weekStart(today));
+  }
   // 마지막으로 누른 칸(습관|날짜). 그 칸만 채움 연출을 한다
   const [pressed, setPressed] = useState<string | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -269,7 +275,8 @@ export function HabitsPage() {
                           }}
                           className={cn('h-11 flex-1 items-center justify-center rounded-[14px]', isToday && 'bg-accent-soft')}
                           accessibilityRole="checkbox"
-                          accessibilityState={{ checked: on, disabled: !scheduled || future }}
+                          aria-checked={on}
+                          aria-disabled={!scheduled || future}
                           accessibilityLabel={`${h.name} ${formatKo(d)}`}
                         >
                           {on ? (

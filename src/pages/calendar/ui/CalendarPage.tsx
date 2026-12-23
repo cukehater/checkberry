@@ -56,6 +56,12 @@ export function CalendarPage() {
   const [selected, setSelected] = useState<DateStr | null>(null);
   const [closing, setClosing] = useState(false);
   const open = selected !== null;
+  // 켜 둔 채 달이 바뀌면, 이번 달을 보던 중일 때만 새 달로 따라간다(렌더 중 상태 조정). 날짜 패널을 보고 있으면 그대로 둔다
+  const [seen, setSeen] = useState(today);
+  if (seen !== today) {
+    setSeen(today);
+    if (!open && monthStart(anchor) === monthStart(seen)) setAnchor(today);
+  }
   const close = () => open && setClosing(true);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const onClosed = useCallback(() => {
@@ -223,7 +229,7 @@ export function CalendarPage() {
                         // 숫자 원은 접힘과 펼침 모두 위에서 6pt라 위치를 따로 움직이지 않는다
                         className={cn('flex-1 items-center pt-1.5', outside && 'opacity-35')}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
+                        aria-selected={isSelected}
                         accessibilityLabel={`${formatKo(d)}, 할 일 ${count}개`}
                         accessibilityHint={isSelected ? '다시 누르면 패널을 닫아요' : undefined}
                       >

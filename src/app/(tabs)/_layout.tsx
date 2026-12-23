@@ -85,7 +85,7 @@ function TabItem({
       onPressOut={press.onPressOut}
       className="flex-1"
       accessibilityRole="tab"
-      accessibilityState={{ selected: focused }}
+      aria-selected={focused}
       accessibilityLabel={tab.title}
     >
       <Animated.View

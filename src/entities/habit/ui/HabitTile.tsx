@@ -117,7 +117,8 @@ export function HabitTile({
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: state !== 'todo', disabled: !onToggle }}
+      aria-checked={state !== 'todo'}
+      aria-disabled={!onToggle}
       accessibilityLabel={`${name}, 오늘 ${done ? '완료' : state === 'weekDone' ? '이번 주 목표 달성' : '미완료'}${streak?.count ? `, ${streak.count}${streak.unit} 연속` : ''}${caption ? `, ${caption}` : ''}`}
       {...a11yActionProps(actions)}
     >

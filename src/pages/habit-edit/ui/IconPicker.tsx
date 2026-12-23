@@ -233,7 +233,7 @@ function IconCell({ name, on, onPress }: { name: string; on: boolean; onPress: (
         className={cn('aspect-square items-center justify-center rounded-2xl active:opacity-70', on ? 'bg-accent' : 'bg-card')}
         style={on ? undefined : card}
         accessibilityRole="button"
-        accessibilityState={{ selected: on }}
+        aria-selected={on}
         accessibilityLabel={`${name} 아이콘`}
       >
         <PhosphorIcon name={name} size={22} color={on ? c.onAccent : c.text} />
