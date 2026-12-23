@@ -10,21 +10,33 @@ import { backupCounts, createBackup, parseBackup, restoreBackup } from './backup
 import * as Sharing from 'expo-sharing';
 import Papa from 'papaparse';
 
-async function share(name: string, content: string, mimeType: string, UTI: string) {
-  // 웹(PWA)은 expo-file-system·공유 시트가 없어 브라우저 다운로드로 내보낸다
+/** 파일로 내보낸다. 웹에서 공유 시트를 취소하면 false */
+async function share(name: string, content: string, mimeType: string, UTI: string): Promise<boolean> {
   if (process.env.EXPO_OS === 'web') {
+    // 아이폰 홈 화면 앱은 다운로드하면 파일 미리보기가 앱을 덮어서, 터치 기기는 공유 시트('파일에 저장')를 쓴다
+    const files = [new globalThis.File([content], name, { type: mimeType })];
+    if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files });
+        return true;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return false;
+      }
+    }
+    // 공유할 수 없으면 브라우저 다운로드로 내보낸다
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([content], { type: mimeType }));
     a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-    return;
+    return true;
   }
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
   file.write(content);
   await Sharing.shareAsync(file.uri, { mimeType, UTI, dialogTitle: name });
+  return true;
 }
 
 const stamp = () => todayStr().replace(/-/g, '');
@@ -32,9 +44,9 @@ const stamp = () => todayStr().replace(/-/g, '');
 /** B-02 백업 파일 만들기 → 공유 시트 */
 export async function exportBackup(db: SQLiteDatabase) {
   const backup = await createBackup(db, Constants.expoConfig?.version ?? '1.0.0');
-  await share(`justdoit-backup-${stamp()}.json`, JSON.stringify(backup), 'application/json', 'public.json');
-  // 공유 시트를 닫았는지 저장했는지 알 수 없어 파일을 만든 시각을 기록한다
-  await setSetting(db, 'last_backup_at', nowIso());
+  const shared = await share(`justdoit-backup-${stamp()}.json`, JSON.stringify(backup), 'application/json', 'public.json');
+  // 네이티브 공유 시트는 닫았는지 저장했는지 알 수 없어 파일을 만든 시각을 기록한다. 웹은 취소를 알 수 있다
+  if (shared) await setSetting(db, 'last_backup_at', nowIso());
 }
 
 /** B-03 복원: 파일 선택 → 건수 미리보기 → 확인 → 교체. 완료되면 true */
@@ -54,7 +66,12 @@ export async function pickAndRestore(db: SQLiteDatabase): Promise<boolean> {
   const c = backupCounts(backup);
   const ok = await confirm({
     title: '지금 데이터를 백업 내용으로 바꿀까요?',
-    message: `습관 ${c.habits}개 · 기록 ${c.logs}개 · 할 일 ${c.tasks}개\n백업 시각: ${formatDateTime(backup.exportedAt)}\n\n바꾸기 전 데이터는 기기 안에 따로 보관해 둬요.`,
+    message: `습관 ${c.habits}개 · 기록 ${c.logs}개 · 할 일 ${c.tasks}개\n백업 시각: ${formatDateTime(backup.exportedAt)}\n\n${
+      // 웹은 snapshot()이 사본을 남기지 못한다
+      process.env.EXPO_OS === 'web'
+        ? '지금 데이터는 되돌릴 수 없어요. 필요하면 먼저 백업 파일을 만들어 두세요.'
+        : '바꾸기 전 데이터는 기기 안에 따로 보관해 둬요.'
+    }`,
     confirmLabel: '바꾸기',
     destructive: true,
   });
@@ -66,8 +83,9 @@ export async function pickAndRestore(db: SQLiteDatabase): Promise<boolean> {
     // 다른 기기 백업에 온보딩 값이 없어도 복원했으면 온보딩은 끝난 것
     await setSetting(db, 'onboarded', '1');
     return true;
-  } catch (e) {
-    notify('복원하지 못했어요', `데이터는 그대로예요.\n${(e as Error).message}`);
+  } catch {
+    // SQLite 오류 원문은 영어라 보여 주지 않는다
+    notify('복원하지 못했어요', '데이터는 그대로예요. 백업 파일이 손상됐을 수 있어요.');
     return false;
   }
 }

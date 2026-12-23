@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AccessibilityActionEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -25,34 +25,25 @@ const tick = () => void Haptics.selectionAsync();
 type Box = { y: number; h: number };
 
 /**
- * 웹 전용: 끌기 제스처가 잡힌 뒤 손을 뗄 때 오는 click 한 번을 capture 단계에서 막는다.
+ * 웹 전용: 끌기 제스처가 잡히면 부른다. 손을 뗄 때 오는 click 한 번을 막는다(다음 누름이 시작되면 그만둔다).
  * 웹의 gesture-handler는 안쪽 Pressable의 onPress를 취소하지 못해, 끌고 놓으면 행을 누른 것으로도 처리된다(편집 시트가 같이 열린다).
- * ref는 제스처를 받는 뷰에 달고, 제스처가 잡히면 mark를 부른다. 다음 누름이 시작되면 표시를 지운다
+ * iOS는 click을 처음 누른 자리에 보내고 그 자리에는 비켜선 다른 행이 와 있을 수 있어, 끈 행이 아니라 문서 전체에서 막는다
  */
-export function useSwallowClickAfterDrag() {
-  const ref = useRef<React.ComponentRef<typeof Animated.View>>(null);
-  const dragged = useRef(false);
-  useEffect(() => {
-    const el = ref.current as unknown as HTMLElement | null;
-    if (process.env.EXPO_OS !== 'web' || !el) return;
-    const reset = () => (dragged.current = false);
-    const block = (e: MouseEvent) => {
-      if (!dragged.current) return;
-      dragged.current = false;
-      e.stopPropagation();
-      e.preventDefault();
-    };
-    el.addEventListener('pointerdown', reset, true);
-    el.addEventListener('click', block, true);
-    return () => {
-      el.removeEventListener('pointerdown', reset, true);
-      el.removeEventListener('click', block, true);
-    };
-  }, []);
-  const mark = useCallback(() => {
-    dragged.current = true;
-  }, []);
-  return { ref, mark };
+export function swallowClickAfterDrag() {
+  if (process.env.EXPO_OS !== 'web') return;
+  const stop = () => {
+    document.removeEventListener('click', block, true);
+    document.removeEventListener('pointerdown', stop, true);
+  };
+  const block = (e: MouseEvent) => {
+    // expo-haptics 웹은 숨긴 label을 click()해서 진동을 낸다(detail 0). 손으로 누른 click만 막는다
+    if (e.detail === 0) return;
+    stop();
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  document.addEventListener('click', block, true);
+  document.addEventListener('pointerdown', stop, true);
 }
 
 /**
@@ -214,7 +205,6 @@ export function SortableItem({
   const shadow = useOverlayShadow();
   const moveMs = useMotion(duration.move);
   const { ids, boxes, drag, dy, busy, snap, limit, max, drop } = sort;
-  const { ref: clickRef, mark: markDragged } = useSwallowClickAfterDrag();
 
   // 콜백은 UI 스레드 worklet이다. 명시하지 않으면 JS 스레드에서 돌고, 거기서 만든 withTiming 완료 콜백을 UI 스레드가 부르다 앱이 죽는다
   const pan = usePanGesture({
@@ -237,7 +227,7 @@ export function SortableItem({
       dy.set(0);
       drag.set({ id, from: index, to: index, slot: me.h + gap });
       scheduleOnRN(lift);
-      scheduleOnRN(markDragged);
+      scheduleOnRN(swallowClickAfterDrag);
     },
     onUpdate: (e) => {
       'worklet';
@@ -333,7 +323,7 @@ export function SortableItem({
     >
       {before && <Animated.View style={line}>{before}</Animated.View>}
       <GestureDetector gesture={pan}>
-        <Animated.View ref={clickRef} className={className} style={[{ borderRadius: radius }, style]}>
+        <Animated.View className={className} style={[{ borderRadius: radius }, style]}>
           {children}
         </Animated.View>
       </GestureDetector>

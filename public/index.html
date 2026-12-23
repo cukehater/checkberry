@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="%LANG_ISO_CODE%">
+<html lang="ko">
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -26,7 +26,30 @@
       body {
         overflow: hidden;
       }
-      /* These styles make the root element full-height */
+      /* 첫 화면을 불러오는 동안의 바탕(스플래시와 같은 색). 불러온 뒤에는 Uniwind가 html에 붙이는 light·dark 클래스를 따른다.
+         상태 바 색(theme-color)은 app/_layout.tsx가 바꾼다 */
+      html {
+        background: #fdf8ec;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not(.light) {
+          background: #120e0d;
+        }
+      }
+      html.dark {
+        background: #120e0d;
+      }
+      /* 길게 누를 때 뜨는 링크 미리보기(앱을 한 번 더 연다)와 글자 선택을 끈다. 입력칸은 그대로 선택된다 */
+      html {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
+      }
       /* 여러 줄 입력칸(메모)의 브라우저 크기 조절 손잡이를 숨긴다 */
       textarea {
         resize: none;
@@ -36,10 +59,12 @@
       textarea:focus {
         outline: none;
       }
+      /* These styles make the root element full-height */
+      /* iOS 26 이후 홈 화면 앱은 위쪽에 고정 요소가 없으면 화면 상단을 흐리게 덮는다. 앱 전체를 고정해 머리글이 번지지 않게 한다 */
       #root {
         display: flex;
-        height: 100%;
-        flex: 1;
+        position: fixed;
+        inset: 0;
       }
     </style>
   </head>

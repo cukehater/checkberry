@@ -6,7 +6,7 @@ const config = getDefaultConfig(__dirname);
 // 웹: expo-sqlite가 wa-sqlite(wasm)와 SharedArrayBuffer(COOP/COEP 헤더)를 쓴다
 config.resolver.assetExts.push('wasm');
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
-  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   middleware(req, res, next);
 };

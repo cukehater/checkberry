@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
     "@lottiefiles/dotlottie-react": "^0.13.5",
+    "@lottiefiles/dotlottie-web": "0.44.0",
     "@marceloterreiro/flash-calendar": "^2.0.0",
     "@shopify/flash-list": "2.3.2",
     "clsx": "^2.1.1",
@@ -66,7 +67,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:web": "expo export -p web && workbox generateSW workbox-config.js",
+    "build:web": "expo export -p web && node scripts/rename-web-assets.mjs && workbox generateSW workbox-config.js",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint --max-warnings 0",

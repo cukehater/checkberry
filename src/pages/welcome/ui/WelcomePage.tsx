@@ -37,11 +37,11 @@ export function WelcomePage() {
     <View className="flex-1 bg-background">
       {/* 다크 모드는 BrandSplash처럼 배경 그림 없이 바탕색만 */}
       {!dark && footer > 0 && (
-        // 배경 영역의 위치는 잰 값이라 style로 준다
+        // 배경 영역의 위치는 잰 값이라 style로 준다. 크기를 정하지 않으면 그림 원본 크기(852×1846)로 깔려 화면보다 넓어진다
         <Image
           source={BG}
           className="absolute top-0 right-0 left-0"
-          style={{ bottom: footer + bottomInset + 24 }}
+          style={{ bottom: footer + bottomInset + 24, width: '100%', height: 'auto' }}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />
