@@ -50,6 +50,10 @@
         -webkit-user-select: text;
         user-select: text;
       }
+      /* 브라우저가 내용이 바뀔 때 스크롤 위치를 스스로 보정하지 않게 한다. 목록 끝으로 끌어 놓을 때 화면이 한 행만큼 튄다 */
+      #root * {
+        overflow-anchor: none;
+      }
       /* 여러 줄 입력칸(메모)의 브라우저 크기 조절 손잡이를 숨긴다 */
       textarea {
         resize: none;
@@ -58,6 +62,12 @@
       input:focus,
       textarea:focus {
         outline: none;
+      }
+      /* 손가락으로 쓰는 기기에서는 다이얼로그가 닫히며 돌려받은 포커스 테두리(탭 바의 파란 네모)를 그리지 않는다. 키보드·마우스 기기는 그대로 보인다 */
+      @media (hover: none) and (pointer: coarse) {
+        :focus-visible {
+          outline: none;
+        }
       }
       /* These styles make the root element full-height */
       /* iOS 26 이후 홈 화면 앱은 위쪽에 고정 요소가 없으면 화면 상단을 흐리게 덮는다. 앱 전체를 고정해 머리글이 번지지 않게 한다 */

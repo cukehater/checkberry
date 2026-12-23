@@ -53,6 +53,8 @@ export function SwipeRow({
   const pan = usePanGesture({
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
+    // @ts-expect-error 웹에서 세로 스크롤을 브라우저에 맡긴다(shared/ui/sortable.tsx의 설명)
+    touchAction: 'pan-y',
     runOnJS: true,
     onActivate: swallowClickAfterDrag,
     onUpdate: (e) => {
@@ -67,8 +69,8 @@ export function SwipeRow({
         else Haptics.selectionAsync();
       }
     },
-    onDeactivate: () => {
-      const fire = armed.get() > 0 ? right : armed.get() < 0 ? left : undefined;
+    onDeactivate: (e) => {
+      const fire = e.canceled ? undefined : armed.get() > 0 ? right : armed.get() < 0 ? left : undefined;
       armed.set(0);
       x.set(withTiming(0, { duration: backMs, easing: EASE }));
       fire?.onAction();

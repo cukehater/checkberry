@@ -1,10 +1,11 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, type PressableProps, ScrollView, View } from 'react-native';
 import Animated, {
   FadeIn,
   ReduceMotion,
+  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -59,7 +60,7 @@ export function HabitsPage() {
   const c = useColor();
   const today = useToday();
   // 지금 보고 있는 탭을 다시 누르면 맨 위로
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useAnimatedRef<ScrollView>();
   useScrollToTop(scrollRef);
   const tabBarInset = useTabBarInset();
   const [start, setStart] = useState(weekStart(today));
@@ -89,6 +90,7 @@ export function HabitsPage() {
           to,
         ),
       ),
+    scrollRef,
   );
   // 지난주와 견주려고 한 주 앞까지 읽는다
   const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [addDays(start, -7), days[6]]);

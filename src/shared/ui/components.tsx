@@ -638,12 +638,14 @@ export function SearchField(props: Omit<React.ComponentProps<typeof Input>, 'cla
   return (
     <View className="h-12 flex-row items-center gap-2 rounded-[14px] bg-field pl-3.5" style={card}>
       <Icon name="search" size={16} tint={c.sub} />
-      <Input
-        className="min-h-11 flex-1 rounded-none border-0 bg-transparent px-0 pr-2"
-        returnKeyType="search"
-        clearButtonMode="while-editing"
-        {...props}
-      />
+      <View className="flex-1">
+        <Input
+          className="min-h-11 rounded-none border-0 bg-transparent px-0 pr-2"
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          {...props}
+        />
+      </View>
     </View>
   );
 }

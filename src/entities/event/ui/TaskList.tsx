@@ -4,7 +4,7 @@ import { duration, ListGroup, Separator, SortableItem, sortActions, Text, useSor
 import type { EventRow } from '../model/repo';
 import { type RowContext, type ScrollRef, TaskRow } from './TaskRow';
 
-// 행과 그 위 구분선을 한 덩어리로 움직인다. 새 행은 흐려졌다 나타나고(처음 그릴 때는 바로), 빠지는 행은 흐려지며, 나머지는 자리를 옮긴다
+// FR-12: 행과 그 위 구분선을 한 덩어리로 움직인다(완료한 할 일이 아래로 가는 자리 이동 포함, 300ms). 새 행은 흐려졌다 나타나고(처음 그릴 때는 바로), 빠지는 행은 흐려지며, 나머지는 자리를 옮긴다
 const LAYOUT = LinearTransition.duration(duration.move).reduceMotion(ReduceMotion.System);
 const ENTER = FadeIn.duration(duration.enter).reduceMotion(ReduceMotion.System);
 const EXIT = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
@@ -52,6 +52,7 @@ export function TaskList({
     tasks.map((e) => e.id),
     max,
     (from, to) => onReorder?.(from, to),
+    scrollRef,
   );
   const Box = flat ? View : ListGroup;
   // 빈 카드가 남지 않게 한다

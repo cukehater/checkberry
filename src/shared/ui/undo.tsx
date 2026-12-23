@@ -39,23 +39,23 @@ export function UndoBar() {
     // 탭 바 위에 띄우고, 키보드가 올라오면 키보드 8pt 위로 따라 올라간다(키보드에 가리지 않게)
     // KeyboardStickyView는 className이 먹지 않아 위치는 style로 준다
     <KeyboardStickyView offset={{ opened: bottom - 8 }} style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      {/* 아래에서 250ms 동안 올라오고, 닫힐 때는 160ms 동안 흐려진다. 새 실행취소는 key로 다시 올라온다 */}
+      {/* 토스트처럼 면과 글자색을 뒤집어 흰 카드 목록과 탭 바에서 떨어져 보이게 한다. 아래에서 250ms 동안 올라오고, 닫힐 때는 160ms 동안 흐려진다. 새 실행취소는 key로 다시 올라온다 */}
       <Animated.View
         key={u.message}
         entering={FadeInDown.duration(250).reduceMotion(ReduceMotion.System)}
         exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.System)}
-        className="flex-row items-center gap-3 rounded-3xl bg-elevated py-2.5 pr-2.5 pl-3"
+        className="flex-row items-center gap-3 rounded-3xl bg-foreground py-2.5 pr-2.5 pl-3"
         style={shadow}
         accessibilityLiveRegion="polite"
       >
         <View className="h-9 w-9 items-center justify-center rounded-full bg-accent-soft">
           <Icon name={u.icon} size={16} tint={c.accentInk} />
         </View>
-        <Text className="flex-1 text-[15px] leading-5 font-medium" numberOfLines={1}>
+        <Text className="flex-1 text-[15px] leading-5 font-medium text-background" numberOfLines={1}>
           {u.message}
         </Text>
         <Pressable
-          className="h-9 justify-center rounded-full bg-default px-3.5 active:opacity-70"
+          className="h-9 justify-center rounded-full bg-background/15 px-3.5 active:opacity-70"
           hitSlop={4}
           onPress={() => {
             u.undo();
@@ -63,7 +63,7 @@ export function UndoBar() {
           }}
           accessibilityRole="button"
         >
-          <Text className="text-[14px] font-semibold">실행취소</Text>
+          <Text className="text-[14px] font-semibold text-background">실행취소</Text>
         </Pressable>
       </Animated.View>
     </KeyboardStickyView>

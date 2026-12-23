@@ -1,8 +1,9 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { type Ref, useMemo, useState } from 'react';
+import { Pressable, type ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
+import { useAnimatedRef } from 'react-native-reanimated';
 import {
   byTodayOrder,
   compareTasks,
@@ -73,7 +74,7 @@ export function TodayPage() {
   const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [addDays(today, -STREAK_LOOKBACK_DAYS), today]);
   const events = useQuery<EventRow>(EVENT_SQL.events);
   const highlight = useHighlight();
-  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const scrollRef = useAnimatedRef<ScrollView>();
   const tabBarInset = useTabBarInset();
   // 지금 보고 있는 탭을 다시 누르면 맨 위로
   useScrollToTop(scrollRef);
@@ -171,6 +172,7 @@ export function TodayPage() {
           to,
         ),
       ),
+    scrollRef,
   );
   const edit = (id: string) => router.push({ pathname: '/habits/[id]/edit', params: { id } });
   const openEvent = (e: EventRow) => router.push({ pathname: '/event', params: { id: e.id } });
@@ -225,7 +227,8 @@ export function TodayPage() {
   return (
     // 바로 추가 칸에 포커스하면 키보드 위 16pt로 올라온다. KeyboardAwareScrollView는 className 대상이 아니라 style로 지정한다
     <KeyboardAwareScrollView
-      ref={scrollRef}
+      // AnimatedRef는 값을 돌려주는 함수라 ref 타입과 맞지 않는다(동작은 같다)
+      ref={scrollRef as unknown as Ref<KeyboardAwareScrollViewRef>}
       style={{ flex: 1, backgroundColor: c.bg }}
       // 떠 있는 탭 바 뒤에 마지막 카드가 가리지 않게 한다
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabBarInset }}

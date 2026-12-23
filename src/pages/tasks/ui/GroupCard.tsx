@@ -7,7 +7,7 @@ const TIMING = { duration: duration.collapse, easing: easing.standard };
 
 /**
  * 접히는 묶음 카드. 머리를 누르면 접고 펼친다(높이와 chevron 220ms). onLongPress가 있으면 길게 눌러 그룹을 관리한다.
- * 펼친 뒤 항목 수가 바뀌어도 높이가 따라 움직인다. 동작 줄이기면 바로 바뀐다
+ * 항목이 빠지면 높이가 따라 줄고, 늘면 바로 커진다. 동작 줄이기면 바로 바뀐다
  */
 export function GroupCard({
   title,
@@ -71,7 +71,10 @@ export function GroupCard({
           className="absolute top-0 right-0 left-0 px-4"
           onLayout={(e) => {
             const h = e.nativeEvent.layout.height;
-            measured.set(measured.get() < 0 || reduce ? h : withTiming(h, TIMING));
+            // 시트가 떠 있는 동안 웹은 뒤 화면을 숨겨 높이가 0으로 재진다. 무시해야 돌아올 때 카드가 다시 펼쳐지지 않는다
+            if (!h) return;
+            // 늘 때는 바로(새 할 일을 넣고 돌아왔을 때 펼쳐지는 움직임이 없게), 줄 때만 행이 빠지는 속도에 맞춰 줄인다
+            measured.set(h > measured.get() || reduce ? h : withTiming(h, TIMING));
           }}
         >
           {children}

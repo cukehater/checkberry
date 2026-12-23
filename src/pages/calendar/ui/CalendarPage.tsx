@@ -134,6 +134,8 @@ export function CalendarPage() {
   const pan = usePanGesture({
     activeOffsetX: [-20, 20],
     failOffsetY: [-14, 14],
+    // @ts-expect-error 웹에서 세로 스크롤을 브라우저에 맡긴다(shared/ui/sortable.tsx의 설명)
+    touchAction: 'pan-y',
     runOnJS: true,
     onUpdate: (e) => {
       pageX.set(e.translationX);

@@ -1,16 +1,21 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { AccessibilityActionEvent } from 'react-native';
+import { type ComponentRef, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import type { AccessibilityActionEvent, ScrollView, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  type AnimatedRef,
   type LayoutAnimationFunction,
+  measure,
+  scrollTo,
   type SharedValue,
   useAnimatedStyle,
+  useFrameCallback,
+  useScrollOffset,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { EASE, useMotion } from './components';
+import { EASE, useMotion, useTabBarInset } from './components';
 import { duration, haptic } from './motion';
 import { useColor, useOverlayShadow } from './theme';
 
@@ -18,19 +23,34 @@ import { useColor, useOverlayShadow } from './theme';
 const LIFT_MS = 300;
 // 들어 올린 뒤 이만큼도 안 움직이고 떼면 '그냥 길게 누름'(onHold)
 const HOLD_SLOP = 8;
+// 끄는 손가락이 스크롤 화면 위·아래 끝에서 이 거리 안에 들면 목록이 따라 흐른다. 끝에 가까울수록 빨라져 초당 SCROLL_SPEED pt까지
+const SCROLL_EDGE = 90;
+const SCROLL_SPEED = 900;
 // worklet은 이 JS 함수를 scheduleOnRN으로 부른다. 모듈 객체(Haptics, haptic)를 worklet에 통째로 넘기면 직렬화하다 앱이 죽는다
 const lift = () => haptic.lift();
 const tick = () => void Haptics.selectionAsync();
 
 type Box = { y: number; h: number };
 
+// 스크롤 화면 안의 제스처에는 touchAction: 'pan-y'를 준다. 웹의 gesture-handler는 기본으로 touch-action: none을 걸어 그 위에서 시작한 세로 스크롤을 막는다.
+// GestureDetector의 touchAction prop은 다시 그릴 때 지워져서(3.3.0) 제스처 설정에 적는다. 설정 타입에는 없지만 웹 구현이 읽는 값이다
+
+// 웹 전용: 행은 pan-y라 세로 스크롤은 브라우저가 맡는다. 끌기가 잡힌 뒤에는 브라우저가 스크롤을 시작해 끌기를 취소(pointercancel)하지 않게 막는다.
+// iOS는 손가락이 닿은 뒤에 붙인 리스너의 preventDefault를 무시해서 처음부터 달아 둔다
+let dragging = false;
+if (process.env.EXPO_OS === 'web') {
+  document.addEventListener('touchmove', (e) => dragging && e.cancelable && e.preventDefault(), { passive: false });
+  for (const end of ['touchend', 'touchcancel']) document.addEventListener(end, () => (dragging = false), true);
+}
+
 /**
- * 웹 전용: 끌기 제스처가 잡히면 부른다. 손을 뗄 때 오는 click 한 번을 막는다(다음 누름이 시작되면 그만둔다).
+ * 웹 전용: 끌기 제스처가 잡히면 부른다. 손을 뗄 때까지 브라우저 스크롤을 막고, 손을 뗄 때 오는 click 한 번을 막는다(다음 누름이 시작되면 그만둔다).
  * 웹의 gesture-handler는 안쪽 Pressable의 onPress를 취소하지 못해, 끌고 놓으면 행을 누른 것으로도 처리된다(편집 시트가 같이 열린다).
  * iOS는 click을 처음 누른 자리에 보내고 그 자리에는 비켜선 다른 행이 와 있을 수 있어, 끈 행이 아니라 문서 전체에서 막는다
  */
 export function swallowClickAfterDrag() {
   if (process.env.EXPO_OS !== 'web') return;
+  dragging = true;
   const stop = () => {
     document.removeEventListener('click', block, true);
     document.removeEventListener('pointerdown', stop, true);
@@ -68,6 +88,9 @@ const SETTLE: LayoutAnimationFunction = (v) => {
     },
   };
 };
+// 웹은 놓은 순서의 커밋과 거리 0이 같은 프레임에 그려져 전환이 필요 없다. 함수 전환을 주면 기본 자리 이동으로 바뀌어 모든 행이 한 번 튄다
+const DROP_LAYOUT = process.env.EXPO_OS === 'web' ? undefined : SETTLE;
+export type SortScrollRef = AnimatedRef<ScrollView>;
 type Drag = { id: string; from: number; to: number; slot: number };
 
 export type Sortable = {
@@ -75,6 +98,14 @@ export type Sortable = {
   boxes: SharedValue<Record<string, Box>>;
   drag: SharedValue<Drag | null>;
   dy: SharedValue<number>;
+  /** 끄는 손가락의 화면 y와, 들어 올린 순간의 손가락 y + 스크롤 위치. 둘과 지금 스크롤 위치로 dy를 구한다 */
+  finger: SharedValue<number>;
+  origin: SharedValue<number>;
+  offset: SharedValue<number>;
+  /** 손가락이나 스크롤이 움직인 뒤 dy와 놓을 자리를 다시 구한다(worklet) */
+  track: () => void;
+  /** 가장자리 자동 스크롤을 켜고 끈다(끄는 동안만) */
+  autoScroll: (on: boolean) => void;
   /** 놓은 뒤 저장해서 다시 그려질 때까지 새로 들지 못한다 */
   busy: SharedValue<boolean>;
   /** 끌 수 있는 마지막 인덱스. 제스처 콜백은 처음 만든 클로저를 계속 쓸 수 있어서 렌더 값 대신 shared value로 읽는다 */
@@ -95,7 +126,13 @@ const sameSet = (a: string, b: string) => a.split('\n').sort().join('\n') === b.
  * 길게 눌러 끌어 순서 바꾸기(할 일 목록, 습관 타일·행). ids는 화면 순서, max는 끌 수 있는 마지막 인덱스(완료한 할 일처럼 뒤에 고정된 행 앞까지).
  * onReorder(from, to)는 손을 놓고 행이 제자리에 닿은 뒤 한 번 불린다. 저장해서 ids가 바뀌면 상태를 지운다
  */
-export function useSortable(ids: string[], max: number, onReorder: (from: number, to: number) => void): Sortable {
+export function useSortable(
+  ids: string[],
+  max: number,
+  onReorder: (from: number, to: number) => void,
+  /** 목록이 든 스크롤 화면. 주면 위·아래 끝으로 끌 때 따라 흐른다 */
+  scrollRef?: SortScrollRef,
+): Sortable {
   const key = ids.join('\n');
   const order = useSharedValue<string[]>([]);
   const boxes = useSharedValue<Record<string, Box>>({});
@@ -104,6 +141,36 @@ export function useSortable(ids: string[], max: number, onReorder: (from: number
   const busy = useSharedValue(false);
   const snap = useSharedValue(false);
   const limit = useSharedValue(max);
+  const finger = useSharedValue(0);
+  const origin = useSharedValue(0);
+  const offset = useScrollOffset(scrollRef ?? null);
+  const inset = useTabBarInset();
+  const track = () => {
+    'worklet';
+    const d = drag.get();
+    if (!d || busy.get()) return;
+    dy.set(finger.get() + offset.get() - origin.get());
+    const to = targetIndex(order.get(), boxes.get(), d, dy.get(), limit.get());
+    if (to === d.to) return;
+    drag.set({ ...d, to });
+    scheduleOnRN(tick);
+  };
+  const frame = useFrameCallback(({ timeSincePreviousFrame }) => {
+    'worklet';
+    const d = drag.get();
+    const view = scrollRef && d && !busy.get() ? measure(scrollRef) : null;
+    if (!scrollRef || !d || !view) return;
+    const up = view.pageY + SCROLL_EDGE - finger.get();
+    const down = finger.get() - (view.pageY + view.height - inset - SCROLL_EDGE);
+    // 목록 끝에 닿으면 놓을 자리가 손가락 높이에 올 때까지만 흐른다(놓은 행이 탭 바 뒤에 숨지 않게)
+    const slot = slotOffset(order.get(), boxes.get(), d);
+    const depth = up > 0 && (d.to > 0 || dy.get() > slot) ? -up : down > 0 && (d.to < limit.get() || dy.get() < slot) ? down : 0;
+    if (depth) {
+      const speed = Math.max(-1, Math.min(1, depth / SCROLL_EDGE)) * SCROLL_SPEED;
+      scrollTo(scrollRef, 0, Math.max(0, offset.get() + (speed * (timeSincePreviousFrame ?? 16)) / 1000), false);
+    }
+    track();
+  }, false);
   // 놓은 순서(낙관적). 저장은 행마다 UPDATE라 useQuery가 중간 순서를 잠깐씩 그리며 깜박이므로, DB가 이 순서를 따라올 때까지 이것을 그린다
   const [pending, setPending] = useState<string | null>(null);
   let shown = key;
@@ -140,7 +207,24 @@ export function useSortable(ids: string[], max: number, onReorder: (from: number
     const at = new Map(shown.split('\n').map((id, i) => [id, i]));
     return [...items].sort((a, b) => (at.get(idOf(a)) ?? 0) - (at.get(idOf(b)) ?? 0));
   };
-  return { ids: order, boxes, drag, dy, busy, snap, limit, max, animateLayout: pending === null, drop, arrange };
+  return {
+    ids: order,
+    boxes,
+    drag,
+    dy,
+    finger,
+    origin,
+    offset,
+    track,
+    autoScroll: frame.setActive,
+    busy,
+    snap,
+    limit,
+    max,
+    animateLayout: pending === null,
+    drop,
+    arrange,
+  };
 }
 
 /** 끄는 행의 가운데가 다른 행의 가운데를 넘으면 그 자리 */
@@ -155,6 +239,14 @@ function targetIndex(ids: string[], boxes: Record<string, Box>, d: Drag, dy: num
     if (ids[i] !== d.id && b && mid > b.y + b.h / 2) to++;
   }
   return Math.min(to, max);
+}
+
+/** 끄는 행의 원래 자리에서 놓을 자리까지. 아래로 옮기면 놓을 자리 행의 아래 끝에 맞춘다. 위치를 아직 못 쟀으면 0 */
+function slotOffset(ids: string[], boxes: Record<string, Box>, d: Drag) {
+  'worklet';
+  const me = boxes[d.id];
+  const at = boxes[ids[d.to]];
+  return !me || !at ? 0 : (d.to > d.from ? at.y + at.h - me.h : at.y) - me.y;
 }
 
 export type A11yAction = { name: string; label: string; onAction: () => void };
@@ -204,13 +296,32 @@ export function SortableItem({
   const c = useColor();
   const shadow = useOverlayShadow();
   const moveMs = useMotion(duration.move);
-  const { ids, boxes, drag, dy, busy, snap, limit, max, drop } = sort;
+  const { ids, boxes, drag, dy, finger, origin, offset, track, autoScroll, busy, snap, limit, max, drop } = sort;
+  const place = (y: number, h: number) => {
+    // 숨은 화면은 높이가 0이다. 마지막으로 잰 자리를 그대로 둔다
+    if (!h) return;
+    // 여러 행의 onLayout이 한꺼번에 오면 get→set이 서로 덮어써 위치가 빠진다. UI 스레드에서 한 번에 고친다
+    boxes.modify((all) => {
+      'worklet';
+      all[id] = { y, h };
+      return all;
+    });
+  };
+  // 웹의 onLayout은 크기가 바뀔 때만 와서, 순서가 바뀌거나 위 행이 빠지면 옛 자리가 남는다. 다시 그릴 때마다 직접 잰다
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useLayoutEffect(() => {
+    if (process.env.EXPO_OS !== 'web' || !box.current) return;
+    const el = box.current as unknown as HTMLElement;
+    place(el.offsetTop, el.offsetHeight);
+  });
 
   // 콜백은 UI 스레드 worklet이다. 명시하지 않으면 JS 스레드에서 돌고, 거기서 만든 withTiming 완료 콜백을 UI 스레드가 부르다 앱이 죽는다
   const pan = usePanGesture({
     enabled: index <= max,
     activateAfterLongPress: LIFT_MS,
-    onActivate: () => {
+    // @ts-expect-error 웹에서 세로 스크롤을 브라우저에 맡긴다(shared/ui/sortable.tsx의 설명)
+    touchAction: 'pan-y',
+    onActivate: (e) => {
       'worklet';
       if (busy.get() || drag.get()) return;
       const all = boxes.get();
@@ -225,26 +336,26 @@ export function SortableItem({
       const gap = next ? next.y - (me.y + me.h) : prev ? me.y - (prev.y + prev.h) : 0;
       snap.set(false);
       dy.set(0);
+      finger.set(e.absoluteY);
+      origin.set(e.absoluteY + offset.get());
       drag.set({ id, from: index, to: index, slot: me.h + gap });
       scheduleOnRN(lift);
+      scheduleOnRN(autoScroll, true);
       scheduleOnRN(swallowClickAfterDrag);
     },
     onUpdate: (e) => {
       'worklet';
       const d = drag.get();
       if (!d || d.id !== id || busy.get()) return;
-      dy.set(e.translationY);
-      const to = targetIndex(ids.get(), boxes.get(), d, e.translationY, limit.get());
-      if (to !== d.to) {
-        drag.set({ ...d, to });
-        scheduleOnRN(tick);
-      }
+      finger.set(e.absoluteY);
+      track();
     },
     onFinalize: () => {
       'worklet';
       const d = drag.get();
       if (!d || d.id !== id || busy.get()) return;
       busy.set(true);
+      scheduleOnRN(autoScroll, false);
       if (d.to === d.from) {
         const held = Math.abs(dy.get()) < HOLD_SLOP;
         dy.set(
@@ -257,15 +368,10 @@ export function SortableItem({
         if (held && onHold) scheduleOnRN(onHold);
         return;
       }
-      // 들어갈 자리까지 미끄러진 뒤 저장한다. 아래로 옮기면 놓은 자리 행의 아래 끝에 맞춘다
-      const all = boxes.get();
-      const me = all[id];
-      const at = all[ids.get()[d.to]];
-      // 위치를 아직 못 쟀으면 미끄러지는 연출 없이 바로 저장한다
-      const offset = !me || !at ? 0 : (d.to > d.from ? at.y + at.h - me.h : at.y) - me.y;
+      // 들어갈 자리까지 미끄러진 뒤 저장한다
       snap.set(true);
       dy.set(
-        withTiming(offset, { duration: moveMs, easing: EASE }, () => {
+        withTiming(slotOffset(ids.get(), boxes.get(), d), { duration: moveMs, easing: EASE }, () => {
           'worklet';
           scheduleOnRN(drop, d.from, d.to);
         }),
@@ -307,18 +413,14 @@ export function SortableItem({
 
   return (
     <Animated.View
+      ref={box}
       entering={anim.entering}
       exiting={anim.exiting}
-      layout={sort.animateLayout ? anim.layout : SETTLE}
+      layout={sort.animateLayout ? anim.layout : DROP_LAYOUT}
       style={outer}
       onLayout={(e) => {
         const { y, height } = e.nativeEvent.layout;
-        // 여러 행의 onLayout이 한꺼번에 오면 get→set이 서로 덮어써 위치가 빠진다. UI 스레드에서 한 번에 고친다
-        boxes.modify((all) => {
-          'worklet';
-          all[id] = { y, h: height };
-          return all;
-        });
+        place(y, height);
       }}
     >
       {before && <Animated.View style={line}>{before}</Animated.View>}

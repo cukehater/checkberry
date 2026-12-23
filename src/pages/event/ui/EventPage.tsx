@@ -186,17 +186,18 @@ export function EventPage() {
             onPress={openEmoji}
             accessibilityLabel={emoji ? `이모지 ${emoji}, 바꾸기` : '이모지 고르기'}
           />
-          <Input
-            className="flex-1"
-            value={title}
-            onChangeText={setTitle}
-            maxLength={200}
-            placeholder="무엇을 할까요?"
-            ref={titleRef}
-            accessibilityLabel="제목"
-            invalid={!!shown.title}
-            shakeKey={attempts}
-          />
+          <View className="flex-1">
+            <Input
+              value={title}
+              onChangeText={setTitle}
+              maxLength={200}
+              placeholder="무엇을 할까요?"
+              ref={titleRef}
+              accessibilityLabel="제목"
+              invalid={!!shown.title}
+              shakeKey={attempts}
+            />
+          </View>
         </View>
         <FieldError message={shown.title} />
         {EmojiSheet && (

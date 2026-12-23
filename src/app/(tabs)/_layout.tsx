@@ -32,6 +32,8 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 
 // 헤더 버튼 줄(iOS 기본 44) 아래 바닥색 띠. 스크롤한 내용이 버튼 바로 밑에서 잘리지 않게 한다
 const HEADER_BAND = 12;
+// 탭 바 윗변에서 이만큼 위부터 내용이 바닥색으로 흐려진다
+const FADE = 28;
 const BAND_PAD = { paddingBottom: HEADER_BAND };
 
 // 화면을 좌우로 밀면 옆 탭으로 간다. 세로 스크롤이 먼저 움직이면(14pt) 가로 제스처는 포기한다
@@ -43,6 +45,8 @@ function SwipeToTab({ routeName, onSwipe, children }: { routeName: string; onSwi
   const pan = usePanGesture({
     activeOffsetX: [-24, 24],
     failOffsetY: [-14, 14],
+    // @ts-expect-error 웹에서 세로 스크롤을 브라우저에 맡긴다(shared/ui/sortable.tsx의 설명)
+    touchAction: 'pan-y',
     runOnJS: true,
     onDeactivate: (e) => {
       if (e.canceled) return;
@@ -105,34 +109,43 @@ function TabItem({
 }
 
 // 떠 있는 알약 탭 바(좌우 16, 높이 62, 안쪽 6, 다크는 surface-raised 면). 고른 탭만 베리 soft 알약 위 채운 아이콘과 베리 글자.
+// 목록 카드와 같은 흰 면이라, 뒤로 지나가는 내용은 바닥색으로 흐려지게 덮고 바에 1pt 윤곽선을 둘러 구분한다.
 // 화면 위에 겹쳐 뜨므로 탭 화면의 스크롤 콘텐츠는 useTabBarInset()만큼 아래를 비운다
 function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const bottom = useTabBarBottom();
+  const c = useColor();
   const shadow = useOverlayShadow();
   return (
-    <View
-      className="absolute right-4 left-4 flex-row gap-1 rounded-[32px] bg-bar p-1.5"
-      style={[{ bottom, height: TAB_BAR_HEIGHT }, shadow]}
-      accessibilityRole="tablist"
-    >
-      {state.routes.map((route, i) => {
-        const tab = TABS.find((t) => t.name === route.name);
-        if (!tab) return null;
-        const focused = state.index === i;
-        return (
-          <TabItem
-            key={route.key}
-            tab={tab}
-            focused={focused}
-            onPress={() => {
-              const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!focused && !e.defaultPrevented) navigateToTab(route.key);
-            }}
-            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-          />
-        );
-      })}
-    </View>
+    <>
+      <View
+        pointerEvents="none"
+        className="absolute right-0 bottom-0 left-0"
+        style={{ height: bottom + TAB_BAR_HEIGHT + FADE, backgroundImage: `linear-gradient(to top, ${c.bg} 55%, ${c.bg}00)` }}
+      />
+      <View
+        className="absolute right-4 left-4 flex-row gap-1 rounded-[32px] bg-bar p-1.5"
+        style={{ bottom, height: TAB_BAR_HEIGHT, borderWidth: 1, borderColor: c.border, ...shadow }}
+        accessibilityRole="tablist"
+      >
+        {state.routes.map((route, i) => {
+          const tab = TABS.find((t) => t.name === route.name);
+          if (!tab) return null;
+          const focused = state.index === i;
+          return (
+            <TabItem
+              key={route.key}
+              tab={tab}
+              focused={focused}
+              onPress={() => {
+                const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !e.defaultPrevented) navigateToTab(route.key);
+              }}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+            />
+          );
+        })}
+      </View>
+    </>
   );
 }
 

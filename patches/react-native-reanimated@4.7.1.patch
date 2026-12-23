@@ -1,0 +1,63 @@
+diff --git a/lib/module/createAnimatedComponent/AnimatedComponent.js b/lib/module/createAnimatedComponent/AnimatedComponent.js
+index c61c8dd2b55f1b00247e2d3441277594d1a466c7..ac758c05a978d1118a0926313b99bb397869e36b 100644
+--- a/lib/module/createAnimatedComponent/AnimatedComponent.js
++++ b/lib/module/createAnimatedComponent/AnimatedComponent.js
+@@ -176,7 +176,7 @@ export default class AnimatedComponent extends ReanimatedAnimatedComponent {
+     if (this.props.exiting && this._componentDOMRef) {
+       saveSnapshot(this._componentDOMRef);
+     }
+-    if (snapshot && this.props.layout) {
++    if (snapshot && (snapshot.width || snapshot.height) && this.props.layout) {
+       if (getReducedMotionFromConfig(this.props.layout)) {
+         this.props.layout.callbackV?.(true);
+         return;
+diff --git a/lib/module/layoutReanimation/web/componentUtils.js b/lib/module/layoutReanimation/web/componentUtils.js
+index b44c1a5522af682bcca36d66c4228af28b838abc..74121848f03ab6872cacb0d9b701366347a4381b 100644
+--- a/lib/module/layoutReanimation/web/componentUtils.js
++++ b/lib/module/layoutReanimation/web/componentUtils.js
+@@ -165,7 +165,11 @@ export function setElementAnimation(element, animationConfig, shouldSavePosition
+       wasCallbackCalled = true;
+     }
+   };
+-  element.onanimationend = () => {
++  element.onanimationend = event => {
++    // CSS animations replay when a hidden (display: none) ancestor is shown again, so drop the name once done.
++    if (event.target === element && animationConfig.animationType !== LayoutAnimationType.EXITING) {
++      element.style.animationName = '';
++    }
+     if (shouldSavePosition) {
+       saveSnapshot(element);
+     }
+diff --git a/src/createAnimatedComponent/AnimatedComponent.tsx b/src/createAnimatedComponent/AnimatedComponent.tsx
+index b77b1830b1014c7b77d80aa232223ec9d9a983af..8e2f6d48e92ca93f25a4356d49eebd302e5e06d5 100644
+--- a/src/createAnimatedComponent/AnimatedComponent.tsx
++++ b/src/createAnimatedComponent/AnimatedComponent.tsx
+@@ -293,7 +293,7 @@ export default class AnimatedComponent
+       saveSnapshot(this._componentDOMRef);
+     }
+ 
+-    if (snapshot && this.props.layout) {
++    if (snapshot && (snapshot.width || snapshot.height) && this.props.layout) {
+       if (getReducedMotionFromConfig(this.props.layout as CustomConfig)) {
+         (this.props.layout as BaseAnimationBuilder).callbackV?.(true);
+ 
+diff --git a/src/layoutReanimation/web/componentUtils.ts b/src/layoutReanimation/web/componentUtils.ts
+index ffa3cac8a193d9c01c0facfc65f4388a241056ba..d7be0d26477be9a97dc2626ecba234abb33129b8 100644
+--- a/src/layoutReanimation/web/componentUtils.ts
++++ b/src/layoutReanimation/web/componentUtils.ts
+@@ -246,7 +246,14 @@ export function setElementAnimation(
+     }
+   };
+ 
+-  element.onanimationend = () => {
++  element.onanimationend = (event) => {
++    // CSS animations replay when a hidden (display: none) ancestor is shown again, so drop the name once done.
++    if (
++      event.target === element &&
++      animationConfig.animationType !== LayoutAnimationType.EXITING
++    ) {
++      element.style.animationName = '';
++    }
+     if (shouldSavePosition) {
+       saveSnapshot(element);
+     }

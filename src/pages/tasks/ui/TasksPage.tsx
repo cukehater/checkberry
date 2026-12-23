@@ -1,9 +1,9 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { type Ref, useState } from 'react';
+import { type ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion, useAnimatedRef } from 'react-native-reanimated';
 import {
   byManualOrder,
   deleteGroup,
@@ -50,8 +50,7 @@ const FILTERS: (readonly [TaskFilter, string])[] = [
 // 완료 탭은 최근에 끝낸 순서
 const byCompletedDesc = (a: EventRow, b: EventRow) => (b.completed_at ?? '').localeCompare(a.completed_at ?? '');
 
-// 묶음 카드가 생기고 빠질 때(필터, 그룹 삭제) 흐려지고, 아래 카드는 자리를 옮긴다. 화면을 처음 열 때는 바로 그린다
-const SECTION_LAYOUT = LinearTransition.duration(duration.move).reduceMotion(ReduceMotion.System);
+// 묶음 카드가 생기고 빠질 때(필터, 그룹 삭제) 흐려진다. 화면을 처음 열 때는 바로 그린다
 const SECTION_ENTER = FadeIn.duration(duration.color).reduceMotion(ReduceMotion.System);
 const SECTION_EXIT = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
 
@@ -65,7 +64,7 @@ export function TasksPage() {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState('');
   const [renaming, setRenaming] = useState<Group | null>(null);
-  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const scrollRef = useAnimatedRef<ScrollView>();
   // 지금 보고 있는 탭을 다시 누르면 맨 위로(검색어·필터는 그대로 둔다)
   useScrollToTop(scrollRef);
   // FR-01: 방금 저장한 할 일이 보이도록 필터·검색·접힘을 풀어 둔다(렌더 중 상태 조정)
@@ -146,7 +145,8 @@ export function TasksPage() {
     <View className="flex-1">
       {/* 키보드가 열려도 검색 결과 끝까지 올려 볼 수 있다. KeyboardAwareScrollView는 className 대상이 아니라 style로 지정한다 */}
       <KeyboardAwareScrollView
-        ref={scrollRef}
+        // AnimatedRef는 값을 돌려주는 함수라 ref 타입과 맞지 않는다(동작은 같다)
+        ref={scrollRef as unknown as Ref<KeyboardAwareScrollViewRef>}
         style={{ flex: 1, backgroundColor: c.bg }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabBarInset }}
         bottomOffset={16}
@@ -198,7 +198,7 @@ export function TasksPage() {
             const open = !closed[sec.id];
             const group = groups.find((g) => g.id === sec.id);
             return (
-              <Animated.View key={sec.id} className="mt-3" layout={SECTION_LAYOUT} entering={SECTION_ENTER} exiting={SECTION_EXIT}>
+              <Animated.View key={sec.id} className="mt-3" entering={SECTION_ENTER} exiting={SECTION_EXIT}>
                 <GroupCard
                   title={sec.name}
                   count={sec.items.length}

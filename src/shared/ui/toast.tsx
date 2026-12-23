@@ -19,6 +19,7 @@ import { useColor, useOverlayShadow } from './theme';
 // 짧은 안내(저장 오류, 완료 알림). 화면 위쪽에서 내려와 2.4초 뒤 사라진다. 위로 밀면 바로 닫힌다.
 // 시트(네이티브 모달) 위에서도 보여야 해서 DialogHost처럼 루트와 FormScreen 양쪽에 Host를 두고 가장 나중 Host만 그린다.
 // 시트 콘텐츠는 네이티브 헤더 아래에서 시작하므로 FormScreen은 안전 영역이 아니라 헤더 바로 아래(top 8)에 띄운다.
+// 면은 글자색, 글자는 바탕색으로 뒤집어(다크는 밝은 면) 흰 카드 목록 위에서도 바로 보이게 한다.
 // (FullWindowOverlay는 떠 있는 동안 VoiceOver가 아래 앱을 못 찾아 쓰지 않는다)
 type Tone = 'error' | 'success' | 'info';
 // leading: 왼쪽 칩 대신 그릴 요소(연속 기록 불꽃처럼 shared가 모르는 그림). 32pt 칸에 맞춰 넘긴다
@@ -84,7 +85,7 @@ function ToastCard({ toast }: { toast: Toast }) {
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
-        className="flex-row items-center gap-3 self-center rounded-full bg-elevated py-2 pr-5 pl-2"
+        className="flex-row items-center gap-3 self-center rounded-full bg-foreground py-2 pr-5 pl-2"
         style={[shadow, style]}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
@@ -94,7 +95,7 @@ function ToastCard({ toast }: { toast: Toast }) {
             <Icon name={toast.icon ?? chip.icon} size={16} tint={tint} />
           </View>
         )}
-        <Text className="shrink text-[15px] leading-5 font-medium" numberOfLines={1}>
+        <Text className="shrink text-[15px] leading-5 font-medium text-background" numberOfLines={1}>
           {toast.message}
         </Text>
       </Animated.View>
