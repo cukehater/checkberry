@@ -26,7 +26,7 @@ type Action = { icon: IconName; label: string; tone: 'accent' | 'task' | 'danger
 /**
  * 끌어서 실행하는 행(Mail·Things식 전체 스와이프). 오른쪽으로 끌면 right, 왼쪽으로 끌면 left 동작.
  * 끄는 동안 뒤에서 동작 색 면과 아이콘이 드러나고, 기준선을 넘는 순간 햅틱과 함께 아이콘이 커진다.
- * 놓으면 제자리로 돌아온 뒤 동작을 실행한다. 세로 스크롤이 먼저 움직이면(10pt) 포기하고, 탭 사이 가로 스와이프보다 먼저(12pt) 잡는다.
+ * 놓으면 제자리로 돌아온 뒤 동작을 실행한다. 세로 스크롤이 먼저 움직이면(10pt) 포기한다. 동작이 하나도 없으면(순서 변경 모드) 끌리지 않는다.
  * VoiceOver는 같은 동작을 accessibilityActions로 쓴다
  */
 export function SwipeRow({
@@ -51,6 +51,7 @@ export function SwipeRow({
   const threshold = () => Math.min(width.get() * RATIO, MAX_THRESHOLD);
 
   const pan = usePanGesture({
+    enabled: !!(right || left),
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
     // @ts-expect-error 웹에서 세로 스크롤을 브라우저에 맡긴다(shared/ui/sortable.tsx의 설명)

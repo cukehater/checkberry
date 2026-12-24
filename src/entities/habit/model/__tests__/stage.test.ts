@@ -1,5 +1,5 @@
 import { nextStageCopy, streakStage, streakUnit } from '../stage';
-import { habitTally, weeklyCaption } from '../today';
+import { habitTally, periodCaption } from '../today';
 
 describe('streakStage', () => {
   it('일 단위 1–2 / 3–6 / 7–13 / 14–29 / 30+', () => {
@@ -8,7 +8,11 @@ describe('streakStage', () => {
   it('주 단위 1 / 2–3 / 4–7 / 8–11 / 12+', () => {
     expect([1, 2, 3, 4, 7, 8, 11, 12].map((n) => streakStage(n, '주'))).toEqual([1, 2, 2, 3, 3, 4, 4, 5]);
   });
-  it('주 N회만 주 단위', () => {
+  it('개월 단위 1 / 2 / 3–5 / 6–11 / 12+', () => {
+    expect([1, 2, 3, 5, 6, 11, 12].map((n) => streakStage(n, '개월'))).toEqual([1, 2, 3, 3, 4, 4, 5]);
+  });
+  it('주 N회는 주, 월 N회는 개월 단위', () => {
+    expect(streakUnit({ frequency_type: 'monthly' })).toBe('개월');
     expect(streakUnit({ frequency_type: 'weekly' })).toBe('주');
     expect(streakUnit({ frequency_type: 'weekdays' })).toBe('일');
     expect(streakUnit({})).toBe('일');
@@ -27,18 +31,18 @@ describe('nextStageCopy', () => {
 });
 
 describe('habitTally', () => {
-  it('주간 목표를 채우고 오늘 안 한 습관은 분모에서 뺀다', () => {
+  it('주·월 목표를 채우고 오늘 안 한 습관은 분모에서 뺀다', () => {
     const t = habitTally([
       { doneToday: true },
       { doneToday: false },
-      { doneToday: false, weekly: { done: 3, target: 3 } },
-      { doneToday: true, weekly: { done: 3, target: 3 } },
-      { doneToday: false, weekly: { done: 1, target: 3 } },
+      { doneToday: false, period: { done: 3, target: 3 } },
+      { doneToday: true, period: { done: 3, target: 3 } },
+      { doneToday: false, period: { done: 1, target: 3 } },
     ]);
     expect(t).toEqual({ done: 2, total: 4 });
   });
-  it('주간 캡션', () => {
-    expect(weeklyCaption({ done: 2, target: 3 })).toBe('이번 주 2/3');
-    expect(weeklyCaption({ done: 3, target: 3 })).toBe('이번 주 3/3 완료');
+  it('주·월 캡션', () => {
+    expect(periodCaption('이번 주', { done: 2, target: 3 })).toBe('이번 주 2/3');
+    expect(periodCaption('이번 달', { done: 3, target: 3 })).toBe('이번 달 3/3 완료');
   });
 });

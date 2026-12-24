@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, type TextLayoutEvent, View } from 'react-native';
+import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
+import { Pressable, type ScrollView, type TextLayoutEvent, View } from 'react-native';
 import Animated, {
   interpolateColor,
   type SharedValue,
@@ -11,20 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { cn, formatMD } from '@/shared/lib';
-import {
-  type A11yAction,
-  Check,
-  duration,
-  EASE,
-  easing,
-  Icon,
-  Lozenge,
-  type SortScrollRef,
-  SwipeRow,
-  Text,
-  useColor,
-  useMotion,
-} from '@/shared/ui';
+import { type A11yAction, Check, duration, EASE, easing, Icon, Lozenge, SwipeRow, Text, useColor, useMotion } from '@/shared/ui';
 import type { EventRow } from '../model/repo';
 import { dday, PRIORITY_NAME, priorityOf } from '../model/tasks';
 import { removeTask } from './toggleTask';
@@ -39,7 +26,7 @@ const PRIORITY_BADGE = {
   low: { tone: 'frost', icon: 'arrow-down' },
 } as const;
 
-export type ScrollRef = SortScrollRef;
+export type ScrollRef = RefObject<ComponentRef<typeof ScrollView> | null>;
 
 /**
  * 날짜 줄을 보여 줄 범위. sameDay: 화면이 이미 그 날짜를 말하는 곳(오늘 탭, 캘린더 날짜 패널, 할 일 '오늘' 필터)이라
@@ -88,7 +75,7 @@ export function TaskRow({
   onToggle,
   onPress,
   right,
-  className,
+  locked,
   highlighted,
   scrollRef,
   context = 'list',
@@ -100,12 +87,14 @@ export function TaskRow({
   onToggle: () => void;
   /** 행(체크 상자 밖)을 누르면 편집 */
   onPress?: () => void;
+  /** 행 오른쪽 끝(순서 변경 모드의 화살표). 있으면 중요도 배지 대신 보인다 */
   right?: React.ReactNode;
-  className?: string;
+  /** 순서 변경 모드. 완료·편집·스와이프를 끈다 */
+  locked?: boolean;
   /** 방금 저장한 항목이면 옅은 강조색 바탕으로 잠시 표시하고 화면 안으로 스크롤한다 */
   highlighted?: boolean;
   scrollRef?: ScrollRef;
-  /** VoiceOver 순서 옮기기(끌 수 있는 목록에서) */
+  /** VoiceOver 순서 옮기기(순서를 바꿀 수 있는 목록에서) */
   moveActions?: A11yAction[];
 }) {
   const c = useColor();
@@ -153,16 +142,18 @@ export function TaskRow({
     // 오른쪽으로 끌면 완료 토글(햅틱은 toggleTask), 왼쪽으로 끌면 삭제(확인 후). 카드 안쪽 여백(16)까지 차도록 -mx-4
     <SwipeRow
       className="-mx-4"
-      right={{ icon: 'check', label: done ? '완료 해제' : '완료', tone: 'task', onAction: onToggle }}
-      left={{ icon: 'trash', label: '삭제', tone: 'danger', onAction: () => removeTask(db, task) }}
+      right={locked ? undefined : { icon: 'check', label: done ? '완료 해제' : '완료', tone: 'task', onAction: onToggle }}
+      left={locked ? undefined : { icon: 'trash', label: '삭제', tone: 'danger', onAction: () => removeTask(db, task) }}
       extraActions={moveActions}
     >
-      <Animated.View ref={ref} className={cn('min-h-12 flex-row items-start px-4', className)} style={glowStyle}>
+      <Animated.View ref={ref} className="min-h-12 flex-row items-start px-4" style={glowStyle}>
         {/* 체크 상자(44pt)를 누르면 완료 토글, 나머지를 누르면 편집 */}
-        <Check done={done} onPress={onToggle} label={`${task.title} 완료`} className="-ml-3 h-12 w-11 pl-1" />
+        <View pointerEvents={locked ? 'none' : 'auto'}>
+          <Check done={done} onPress={onToggle} label={`${task.title} 완료`} className="-ml-3 h-12 w-11 pl-1" />
+        </View>
         <Pressable
           onPress={onPress}
-          disabled={!onPress}
+          disabled={!onPress || locked}
           className="min-h-12 flex-1 flex-row items-start gap-3.5 py-3 pl-1.5"
           accessibilityRole={onPress ? 'button' : undefined}
           accessibilityHint={onPress ? '편집해요' : undefined}
@@ -197,7 +188,7 @@ export function TaskRow({
             )}
           </Animated.View>
           {/* 제목 첫 줄 높이(22)에 맞춘 중요도 로젠지 */}
-          {!done && (
+          {!done && !right && (
             <View>
               <Lozenge label={PRIORITY_NAME[level]} tone={badge.tone} icon={badge.icon} />
             </View>

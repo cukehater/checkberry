@@ -41,7 +41,7 @@ function Shard({ index, color }: { index: number; color: string }) {
 /**
  * 오늘 화면 습관 타일. 한 줄에 하나씩 전체 폭(58pt, 모서리 18). [원 38][이름 / 캡션][연속 메달 배지].
  * todo: 베리 soft 원 + 아이콘 / done: 베리 원이 튀며 차고 흰 체크가 그려진다 /
- * weekDone: 주 N회 목표를 이번 주에 채운 날(오늘 분모에서 빠짐). 베리 soft 원 + 1.5pt 베리 테두리 + 베리 ink 체크
+ * goalDone: 주·월 N회 목표를 이번 주·달에 채운 날(오늘 분모에서 빠짐). 베리 soft 원 + 1.5pt 베리 테두리 + 베리 ink 체크
  */
 export function HabitTile({
   name,
@@ -51,19 +51,22 @@ export function HabitTile({
   streak,
   accessory,
   onToggle,
+  onLongPress,
   actions = [],
 }: {
   name: string;
   iconKey: string;
   state: HabitDayState;
-  /** 이름 아래 13pt 글자. 주 N회 습관의 '이번 주 2/3' */
+  /** 이름 아래 13pt 글자. 주·월 N회 습관의 '이번 주 2/3' */
   caption?: string;
   /** 연속 기록 메달 배지. 0이면 그리지 않는다 */
   streak?: { count: number; unit: StreakUnit };
-  /** 배지 자리에 대신 둘 요소(습관 추가 시트 미리보기의 안내 글자) */
+  /** 배지 자리에 대신 둘 요소(습관 추가 시트 미리보기의 안내 글자, 순서 변경 모드의 화살표) */
   accessory?: React.ReactNode;
   onToggle?: () => void;
-  /** VoiceOver 동작(편집, 순서 옮기기). 화면에서는 길게 눌러 끌거나 놓아서 한다(SortableItem) */
+  /** 길게 누르면(편집) */
+  onLongPress?: () => void;
+  /** VoiceOver 동작(편집, 순서 옮기기) */
   actions?: A11yAction[];
 }) {
   const done = state === 'done';
@@ -95,8 +98,8 @@ export function HabitTile({
   }, [done, reduce, fill, pop, bump]);
 
   const circleStyle = useAnimatedStyle(() => ({
-    // 아직: 습관 원 색, 완료: 베리. 주간 목표 달성(weekDone)은 베리 soft + 베리 테두리로 달성을 말한다
-    backgroundColor: interpolateColor(fill.get(), [0, 1], [state === 'weekDone' ? c.accentSoft : c.habitBg, c.accent]),
+    // 아직: 습관 원 색, 완료: 베리. 주·월 목표 달성(goalDone)은 베리 soft + 베리 테두리로 달성을 말한다
+    backgroundColor: interpolateColor(fill.get(), [0, 1], [state === 'goalDone' ? c.accentSoft : c.habitBg, c.accent]),
     transform: [{ scale: pop.get() }],
   }));
   const metaStyle = useAnimatedStyle(() => ({ transform: [{ scale: bump.get() }] }));
@@ -114,12 +117,13 @@ export function HabitTile({
           onToggle();
         })
       }
+      onLongPress={onLongPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       accessibilityRole="checkbox"
       aria-checked={state !== 'todo'}
       aria-disabled={!onToggle}
-      accessibilityLabel={`${name}, 오늘 ${done ? '완료' : state === 'weekDone' ? '이번 주 목표 달성' : '미완료'}${streak?.count ? `, ${streak.count}${streak.unit} 연속` : ''}${caption ? `, ${caption}` : ''}`}
+      accessibilityLabel={`${name}, 오늘 ${done ? '완료' : state === 'goalDone' ? '목표 달성' : '미완료'}${streak?.count ? `, ${streak.count}${streak.unit} 연속` : ''}${caption ? `, ${caption}` : ''}`}
       {...a11yActionProps(actions)}
     >
       <Animated.View
@@ -130,13 +134,13 @@ export function HabitTile({
           <Animated.View
             className={cn(
               'h-[38px] w-[38px] items-center justify-center rounded-full',
-              state === 'weekDone' && 'border-[1.5px] border-accent',
+              state === 'goalDone' && 'border-[1.5px] border-accent',
             )}
             style={circleStyle}
           >
             {done ? (
               <CheckGlyph size={18} color={c.onAccent} />
-            ) : state === 'weekDone' ? (
+            ) : state === 'goalDone' ? (
               <CheckGlyph size={18} color={c.accentInk} />
             ) : (
               <HabitIcon iconKey={iconKey} size={18} tint={c.habitInk} />

@@ -1,7 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { migrate } from '@/shared/db';
-import { type EventInput, type EventRow, moveDates, saveEvent, toggleEvent } from '../repo';
+import { type EventInput, type EventRow, moveDates, saveEvent, setOrder, toggleEvent } from '../repo';
 
 /** 실제 SQLite에 앱 마이그레이션을 모두 적용한 DB */
 async function openDb() {
@@ -29,6 +29,17 @@ const input = (over: Partial<EventInput>): EventInput => ({
   ...over,
 });
 const dates = (e: EventRow) => [e.start_date, e.end_date, e.planned_start, e.planned_end];
+
+test('setOrder는 준 id만 그 순서로 다시 매긴다', async () => {
+  const { db, get } = await openDb();
+  const ids: string[] = [];
+  for (let i = 0; i < 4; i++) ids.push(await saveEvent(db, null, input({ title: `할 일 ${i}` })));
+  const [a, b, c, other] = ids;
+  await setOrder(db, [c, a, b]);
+  await setOrder(db, [b, c, a], 'today_order');
+  expect(await Promise.all([a, b, c, other].map(async (id) => (await get(id)).sort_order))).toEqual([1, 2, 0, 3]);
+  expect(await Promise.all([a, b, c, other].map(async (id) => (await get(id)).today_order))).toEqual([2, 0, 1, 3]);
+});
 
 describe('매월 반복 기준일', () => {
   test('31일은 짧은 달을 지나도 31일로 돌아온다', async () => {

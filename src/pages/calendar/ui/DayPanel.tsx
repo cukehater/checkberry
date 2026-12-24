@@ -6,10 +6,10 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { type EventRow, TaskList, toggleTask } from '@/entities/event';
-import { type Habit, habitDayState, HABIT_SQL, type HabitLog, habitTally, isScheduled } from '@/entities/habit';
+import { type Habit, habitDayState, habitForDay, HABIT_SQL, type HabitLog, habitTally, isScheduled } from '@/entities/habit';
 import { useQuery } from '@/shared/db';
-import { addDays, cn, type DateStr, formatKo, weekStart } from '@/shared/lib';
-import { duration as motion, Icon, Text, useColor, useOverlayShadow, useTabBarInset } from '@/shared/ui';
+import { addDays, addMonths, cn, type DateStr, formatKo, monthStart, weekStart } from '@/shared/lib';
+import { duration as motion, Icon, Text, useColor, useOverlayShadow, useTabBarInset, useChromeScroll } from '@/shared/ui';
 
 // 달력 접기·펼치기(CalendarPage)도 같은 시간으로 패널과 함께 움직인다
 export const DURATION = 250;
@@ -69,19 +69,20 @@ export function DayPanel({
   const c = useColor();
   const shadow = useOverlayShadow();
   const tabBarInset = useTabBarInset();
+  const chromeScroll = useChromeScroll();
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
 
-  // 그날 습관 수는 오늘 링과 같은 규칙(habitTally): 주 N회 습관이 그 주 목표를 이미 채웠고 그날 안 했으면 뺀다
+  // 그날 습관 수는 오늘 링과 같은 규칙(habitTally): 주·월 N회 습관이 그 주·달 목표를 이미 채웠고 그날 안 했으면 뺀다.
+  // 그래서 그날이 속한 주와 달의 기록을 모두 읽는다
   const ws = weekStart(date);
+  const we = addDays(ws, 6);
+  const ms = monthStart(date);
+  const me = addDays(addMonths(ms, 1), -1);
   const habits = useQuery<Habit>(HABIT_SQL.allHabits).filter((h) => isScheduled(h, date));
-  const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [ws, addDays(ws, 6)]);
-  const days = habits.map((h) => ({
-    doneToday: logs.some((l) => l.habit_id === h.id && l.log_date === date),
-    weekly:
-      h.frequency_type === 'weekly' ? { done: logs.filter((l) => l.habit_id === h.id).length, target: h.weekly_target ?? 1 } : undefined,
-  }));
+  const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [ws < ms ? ws : ms, we > me ? we : me]);
+  const days = habits.map((h) => habitForDay(h, new Set(logs.filter((l) => l.habit_id === h.id).map((l) => l.log_date)), date));
   const tally = habitTally(days);
-  const counted = days.filter((d) => habitDayState(d) !== 'weekDone');
+  const counted = days.filter((d) => habitDayState(d) !== 'goalDone');
   const future = date > today;
   const label = date === today ? `오늘 · ${formatKo(date, today)}` : formatKo(date, today);
 
@@ -135,7 +136,12 @@ export function DayPanel({
         </View>
       </GestureDetector>
       {/* 패널이 이미 흰 면이라 카드 없이 행을 바로 그린다 */}
-      <ScrollView className="flex-1" contentContainerClassName="px-5" contentContainerStyle={{ paddingBottom: tabBarInset }}>
+      <ScrollView
+        {...chromeScroll}
+        className="flex-1"
+        contentContainerClassName="px-5"
+        contentContainerStyle={{ paddingBottom: tabBarInset }}
+      >
         <Animated.View key={date} entering={SWAP}>
           <TaskList
             flat

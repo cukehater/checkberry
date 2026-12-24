@@ -2,7 +2,7 @@ import { fieldErrors } from '@/shared/lib';
 import { habitSchema } from '../schema';
 
 describe('habitSchema', () => {
-  const ok = { name: '독서', startDate: '2026-11-20', frequency: 'daily' as const, weekdays: [], weeklyTarget: 3 };
+  const ok = { name: '독서', startDate: '2026-11-20', frequency: 'daily' as const, weekdays: [], weeklyTarget: 3, monthlyTarget: 4 };
 
   test('습관: 이름 필수, 시작일 형식', () => {
     expect(fieldErrors(habitSchema, { ...ok, name: '', startDate: '2026-02-30' })).toEqual({

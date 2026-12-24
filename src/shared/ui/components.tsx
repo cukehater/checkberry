@@ -1,6 +1,6 @@
 import LottieView from 'lottie-react-native';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, PixelRatio, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import Animated, {
   Easing,
@@ -85,7 +85,7 @@ export function useMotion(ms: number) {
 }
 
 /**
- * 탭 화면 머리. 헤더(버튼 줄 + 12pt 바닥색 띠) 바로 아래에 큰 제목(34pt, 41 줄), 오른쪽에 accessory(이번 주·월/주 세그먼트),
+ * 탭 화면 머리. 헤더 바로 아래에 큰 제목(34pt, 41 줄), 오른쪽에 accessory(이번 주·월/주 세그먼트),
  * 그 아래 6pt에 메타 칩 줄(chips, 칩 사이 6), 첫 콘텐츠까지 16pt. 모든 탭이 같은 자리에 제목을 둔다
  */
 export function LargeTitle({ title, accessory, chips }: { title: string; accessory?: React.ReactNode; chips?: React.ReactNode }) {
@@ -148,6 +148,21 @@ export function ListHeader({
 export const TAB_BAR_HEIGHT = 62;
 export function useTabBarBottom() {
   return Math.max(useSafeAreaInsets().bottom - 10, 16);
+}
+
+/**
+ * 상태 바 높이. 기본 헤더와 같게 잡는다(다이내믹 아일랜드 기기는 안전 영역보다 5pt 남짓 작다, react-navigation getDefaultHeaderHeight)
+ */
+export function useStatusBarHeight() {
+  const inset = useSafeAreaInsets().top;
+  return inset > 50 ? inset - (5 + 1 / PixelRatio.get()) : inset;
+}
+
+// 헤더 버튼 줄 아래 여백
+const HEADER_PAD = 4;
+/** 탭 화면 헤더 높이(상태 바 + 버튼 줄 44 + 아래 4). 헤더는 콘텐츠 위에 떠 있으므로 탭 화면은 이만큼 위를 비운다 */
+export function useTabHeaderHeight() {
+  return useStatusBarHeight() + 44 + HEADER_PAD;
 }
 
 /** 탭 화면 스크롤 콘텐츠의 하단 여백. 떠 있는 탭 바 위로 16pt 더 띄운다(contentContainerStyle={{ paddingBottom: useTabBarInset() }}) */
@@ -265,7 +280,7 @@ export function IconChip({ name, size = 32, tone = 'accent' }: { name: IconName;
 
 /**
  * 아이콘 버튼. 40pt 원형 칩(누르는 영역 44pt), 누르면 살짝 줄어든다. 나란히 둘 때는 gap-1(칩 사이 8pt).
- * accent는 옅은 강조색 면 + 강조색 아이콘(주 동작), neutral은 회색 면 + 글자색 아이콘. glyph(이모지 등 글자)를 주면 아이콘 대신 그린다.
+ * accent는 옅은 강조색 면 + 강조색 아이콘(주 동작), neutral은 회색 면 + 글자색 아이콘, plain·plainAccent는 면 없이 아이콘만(유리 위). glyph(이모지 등 글자)를 주면 아이콘 대신 그린다.
  * Link asChild 안에서도 쓰도록 나머지 Pressable props를 그대로 넘긴다
  */
 export function IconButton({
@@ -279,7 +294,7 @@ export function IconButton({
 }: Omit<React.ComponentProps<typeof Pressable>, 'children' | 'style'> & {
   name: IconName;
   glyph?: string;
-  tone?: 'accent' | 'neutral';
+  tone?: 'accent' | 'neutral' | 'plain' | 'plainAccent';
   size?: number;
   accessibilityLabel: string;
 }) {
@@ -295,22 +310,22 @@ export function IconButton({
       {...props}
     >
       <Animated.View
-        className={cn('h-10 w-10 items-center justify-center rounded-full', tone === 'accent' ? 'bg-accent-soft' : 'bg-default')}
+        className={cn(
+          'h-10 w-10 items-center justify-center rounded-full',
+          tone === 'accent' && 'bg-accent-soft',
+          tone === 'neutral' && 'bg-default',
+        )}
         style={press.style}
       >
         {glyph ? (
           <Text className="text-[22px]">{glyph}</Text>
         ) : (
-          <Icon name={name} size={size} tint={tone === 'accent' ? c.accent : c.text} />
+          <Icon name={name} size={size} tint={tone === 'accent' || tone === 'plainAccent' ? c.accent : c.text} />
         )}
       </Animated.View>
     </Pressable>
   );
 }
-
-/** 나란히 둔 칩 사이(8pt)와 화면 가장자리에서 칩 바깥까지(16pt). 헤더 칩과 캘린더 이전·다음 칩이 같이 쓴다 */
-export const CHIP_GAP = 8;
-export const CHIP_EDGE = 16;
 
 export const MARK = require('../../../assets/images/mark.png');
 

@@ -1,9 +1,9 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { type Ref, useMemo, useState } from 'react';
-import { Pressable, type ScrollView, View } from 'react-native';
+import { type ComponentRef, type Ref, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import { useAnimatedRef } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {
   byTodayOrder,
   compareTasks,
@@ -20,21 +20,20 @@ import {
 import {
   type Habit,
   habitDayState,
-  type HabitForDay,
+  habitForDay,
   HABIT_SQL,
   type HabitLog,
   habitTally,
   HabitTile,
   isMilestone,
   isScheduled,
+  periodCaption,
   setHabitOrder,
   streak,
   STREAK_LOOKBACK_DAYS,
   StreakToastIcon,
   streakUnit,
   toggleHabitLog,
-  weekCount,
-  weeklyCaption,
 } from '@/entities/habit';
 import { useQuery } from '@/shared/db';
 import { addDays, reorderIds, toDateStr, useSettledOrder, useToday, weekday, WEEKDAY_KO } from '@/shared/lib';
@@ -45,13 +44,16 @@ import {
   ListGroup,
   ListHeader,
   Lozenge,
+  MOVE_LAYOUT,
+  MoveButtons,
+  ReorderButton,
   showToast,
-  SortableItem,
   sortActions,
   Text,
   useColor,
-  useSortable,
   useTabBarInset,
+  useChromeScroll,
+  useTabHeaderHeight,
 } from '@/shared/ui';
 import { QuickAddRow } from './QuickAddRow';
 import { TodayProgressCard } from './TodayProgressCard';
@@ -74,8 +76,12 @@ export function TodayPage() {
   const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [addDays(today, -STREAK_LOOKBACK_DAYS), today]);
   const events = useQuery<EventRow>(EVENT_SQL.events);
   const highlight = useHighlight();
-  const scrollRef = useAnimatedRef<ScrollView>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const tabBarInset = useTabBarInset();
+  const headerHeight = useTabHeaderHeight();
+  const chromeScroll = useChromeScroll();
+  // 순서 변경 모드: 습관 타일과 '오늘 할 일' 행에 위·아래 화살표가 나온다
+  const [reordering, setReordering] = useState(false);
   // 지금 보고 있는 탭을 다시 누르면 맨 위로
   useScrollToTop(scrollRef);
 
@@ -88,30 +94,21 @@ export function TodayPage() {
     return m;
   }, [logs]);
   const isDone = (id: string) => !!doneByHabit.get(id)?.has(today);
-  // 주 N회 습관은 이번 주 진행을 함께 본다. 목표를 채운 날은 오늘 분모에서 빠진다
-  const dayOf = (h: Habit): HabitForDay => ({
-    doneToday: isDone(h.id),
-    weekly:
-      h.frequency_type === 'weekly'
-        ? { done: weekCount(doneByHabit.get(h.id) ?? new Set(), today), target: h.weekly_target ?? 1 }
-        : undefined,
-  });
+  // 주·월 N회 습관은 이번 주·달 진행을 함께 본다. 목표를 채운 날은 오늘 분모에서 빠진다
+  const dayOf = (h: Habit) => habitForDay(h, doneByHabit.get(h.id) ?? new Set(), today);
 
   // 오늘 끝낸 할 일은 하루 동안 체크된 채로 목록에 남긴다. 잘못 체크해도 바로 되돌릴 수 있다
   const openOrDoneToday = (e: EventRow) => !e.completed_at || toDateStr(new Date(e.completed_at)) === today;
-  // '오늘 할 일'·'날짜 없는 할 일'은 오늘 탭에서 끌어 정한 순서(today_order). 지연은 날짜·중요도 순
+  // '오늘 할 일'은 오늘 탭에서 정한 순서(today_order). 지연은 날짜·중요도 순
   const todays = events.filter((e) => matchesFilter(e, 'today', today)).sort(byTodayOrder);
   const overdue = events.filter((e) => !!e.start_date && (e.end_date ?? e.start_date) < today && openOrDoneToday(e)).sort(compareTasks);
   const overdueOpen = overdue.filter((e) => !e.completed_at);
-  // 날짜 없는 할 일은 기한이 없으니 끝낼 때까지 대시보드에 둔다
-  const undated = events.filter((e) => matchesFilter(e, 'nodate', today) && openOrDoneToday(e)).sort(byTodayOrder);
   // 방금 체크한 할 일은 0.9초 제자리에 머문 뒤 아래로 간다
   const settledTodays = useSettledOrder(todays, taskId, taskDone);
   const settledOverdue = useSettledOrder(overdue, taskId, taskDone);
-  const settledUndated = useSettledOrder(undated, taskId, taskDone);
 
   const habitCount = habitTally(habits.map(dayOf));
-  // FR-09: 할 일 진행률은 오늘 날짜에 걸친 할 일만 센다(지연·날짜 없는 할 일 제외)
+  // FR-09: 할 일 진행률은 오늘 날짜에 걸친 할 일만 센다(지연 제외)
   const tasksAll = todays.length;
   const tasksDone = todays.filter((e) => e.completed_at).length;
   const itemsDone = habitCount.done + tasksDone;
@@ -123,7 +120,7 @@ export function TodayPage() {
   const [finishing, setFinishing] = useState(false);
   const finishesDay = itemsDone + 1 === itemsAll && overdueOpen.length === 0;
   const check = (h: Habit) => {
-    // 이번 주 목표를 채운 습관은 분모에 없어서 오늘 체크해도 남은 개수가 줄지 않는다
+    // 이번 주·달 목표를 채운 습관은 분모에 없어서 오늘 체크해도 남은 개수가 줄지 않는다
     const finishes = habitDayState(dayOf(h)) === 'todo' && finishesDay;
     setFinishing(finishes);
     if (!isDone(h.id)) {
@@ -159,21 +156,16 @@ export function TodayPage() {
       completed: false,
       rrule: null,
     });
-  const habitSort = useSortable(
-    habits.map((h) => h.id),
-    habits.length - 1,
-    (from, to) =>
-      setHabitOrder(
-        db,
-        reorderIds(
-          allHabits.map((h) => h.id),
-          habits.map((h) => h.id),
-          from,
-          to,
-        ),
+  const reorderHabits = (from: number, to: number) =>
+    setHabitOrder(
+      db,
+      reorderIds(
+        allHabits.map((h) => h.id),
+        habits.map((h) => h.id),
+        from,
+        to,
       ),
-    scrollRef,
-  );
+    );
   const edit = (id: string) => router.push({ pathname: '/habits/[id]/edit', params: { id } });
   const openEvent = (e: EventRow) => router.push({ pathname: '/event', params: { id: e.id } });
   const list = (
@@ -192,6 +184,7 @@ export function TodayPage() {
         today={today}
         onToggle={(e) => toggle(e, settled.hold)}
         onOpen={openEvent}
+        reordering={reordering}
         onReorder={
           reorderable
             ? (from, to) => {
@@ -227,17 +220,23 @@ export function TodayPage() {
   return (
     // 바로 추가 칸에 포커스하면 키보드 위 16pt로 올라온다. KeyboardAwareScrollView는 className 대상이 아니라 style로 지정한다
     <KeyboardAwareScrollView
-      // AnimatedRef는 값을 돌려주는 함수라 ref 타입과 맞지 않는다(동작은 같다)
-      ref={scrollRef as unknown as Ref<KeyboardAwareScrollViewRef>}
+      ref={scrollRef as Ref<KeyboardAwareScrollViewRef>}
+      {...chromeScroll}
       style={{ flex: 1, backgroundColor: c.bg }}
-      // 떠 있는 탭 바 뒤에 마지막 카드가 가리지 않게 한다
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabBarInset }}
+      // 떠 있는 헤더와 탭 바 뒤에 첫 제목과 마지막 카드가 가리지 않게 한다
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: headerHeight, paddingBottom: tabBarInset }}
       bottomOffset={16}
       // 키보드가 열린 채로 '추가' 버튼이 한 번에 눌리게 한다
       keyboardShouldPersistTaps="handled"
     >
       <LargeTitle
         title="오늘"
+        accessory={
+          // 옮길 것이 둘 이상일 때만. 모드를 켠 채 줄어들어도 끝낼 수 있게 남겨 둔다
+          (reordering || habits.length > 1 || todays.length - tasksDone > 1) && (
+            <ReorderButton on={reordering} onPress={() => setReordering(!reordering)} />
+          )
+        }
         chips={
           <>
             <Lozenge size="lg" label={longDate(today)} />
@@ -275,29 +274,33 @@ export function TodayPage() {
                   {textLink('습관 추가', () => router.push('/habits/new'))}
                 </View>
               ) : (
-                // 누르면 체크, 길게 눌러 끌면 순서 바꾸기, 길게 눌렀다 그냥 떼면 편집. 오른쪽 연속 기록 메달, 주 N회는 이번 주 진행 캡션
+                // 누르면 체크, 길게 누르면 편집. 오른쪽 연속 기록 메달, 주·월 N회는 이번 주·달 진행 캡션. 순서 변경 모드에서는 화살표만 눌린다
                 <View className="gap-2">
-                  {habitSort
-                    .arrange(habits, (h) => h.id)
-                    .map((h, i) => {
-                      const day = dayOf(h);
-                      return (
-                        <SortableItem key={h.id} sort={habitSort} id={h.id} index={i} radius={18} onHold={() => edit(h.id)}>
-                          <HabitTile
-                            name={h.name}
-                            iconKey={h.icon_key}
-                            state={habitDayState(day)}
-                            caption={day.weekly && weeklyCaption(day.weekly)}
-                            streak={{ count: streak(h, doneByHabit.get(h.id) ?? new Set<string>(), today).current, unit: streakUnit(h) }}
-                            onToggle={() => check(h)}
-                            actions={[
-                              { name: 'edit', label: '편집', onAction: () => edit(h.id) },
-                              ...sortActions(i, habits.length - 1, habitSort.drop),
-                            ]}
-                          />
-                        </SortableItem>
-                      );
-                    })}
+                  {habits.map((h, i) => {
+                    const day = dayOf(h);
+                    return (
+                      <Animated.View key={h.id} layout={MOVE_LAYOUT}>
+                        <HabitTile
+                          name={h.name}
+                          iconKey={h.icon_key}
+                          state={habitDayState(day)}
+                          caption={day.period && periodCaption(h.frequency_type === 'monthly' ? '이번 달' : '이번 주', day.period)}
+                          streak={{ count: streak(h, doneByHabit.get(h.id) ?? new Set<string>(), today).current, unit: streakUnit(h) }}
+                          accessory={
+                            reordering ? (
+                              <MoveButtons index={i} max={habits.length - 1} label={h.name} onReorder={reorderHabits} />
+                            ) : undefined
+                          }
+                          onToggle={reordering ? undefined : () => check(h)}
+                          onLongPress={reordering ? undefined : () => edit(h.id)}
+                          actions={[
+                            { name: 'edit', label: '편집', onAction: () => edit(h.id) },
+                            ...sortActions(i, habits.length - 1, reorderHabits),
+                          ]}
+                        />
+                      </Animated.View>
+                    );
+                  })}
                 </View>
               )}
             </ListGroup>
@@ -325,15 +328,6 @@ export function TodayPage() {
         <QuickAddRow onAdd={quickAdd} />,
         true,
       )}
-
-      {undated.length > 0 &&
-        list(
-          settledUndated,
-          undefined,
-          <ListHeader inCard title="날짜 없는 할 일" count={String(undated.filter((e) => !e.completed_at).length)} />,
-          undefined,
-          true,
-        )}
     </KeyboardAwareScrollView>
   );
 }

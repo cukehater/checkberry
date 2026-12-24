@@ -29,7 +29,18 @@ import {
   WEEKDAY_KO,
   weekStart,
 } from '@/shared/lib';
-import { duration as motion, easing, LargeTitle, PeriodNav, spring, Text, useCardStyle, useTabBarInset } from '@/shared/ui';
+import {
+  duration as motion,
+  easing,
+  LargeTitle,
+  PeriodNav,
+  spring,
+  Text,
+  useCardStyle,
+  useTabBarInset,
+  useChromeScroll,
+  useTabHeaderHeight,
+} from '@/shared/ui';
 import { DayPanel, DURATION } from './DayPanel';
 
 // 주 행 높이. 숫자 원(위 6 + 28) 아래 4pt에 할 일 점(5). 접히면 날짜 숫자 칸(40)만 남는다
@@ -91,6 +102,8 @@ export function CalendarPage() {
     [navigation, open, today],
   );
   const tabBarInset = useTabBarInset();
+  const headerHeight = useTabHeaderHeight();
+  const chromeScroll = useChromeScroll();
 
   // 달력 접기·펼치기: 패널과 같은 시간·곡선으로 동시에 움직인다(1 = 펼침). 동작 줄이기면 즉시 바뀐다
   const expanded = !open || closing;
@@ -163,7 +176,7 @@ export function CalendarPage() {
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pageX.get() }] }));
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" style={{ paddingTop: headerHeight }}>
       {/* 제목은 다른 탭처럼 '캘린더' 34pt(보이는 달에 오늘이 없으면 오른쪽에 '오늘' 알약), 아래에 기간 이동 줄 */}
       <View className="mb-3 px-4">
         <View className="px-1">
@@ -192,6 +205,7 @@ export function CalendarPage() {
           스크롤을 멈추며, 남은 자리를 패널이 채운다(패널 목록만 스크롤) */}
       <ScrollView
         ref={scrollRef}
+        {...chromeScroll}
         className={open ? undefined : 'flex-1'}
         // 열리면 달력 높이만큼만 차지한다. 웹 ScrollView 기본 flexGrow 1이 grow-0 클래스를 이겨서 style로 준다
         style={open ? { flexGrow: 0 } : undefined}

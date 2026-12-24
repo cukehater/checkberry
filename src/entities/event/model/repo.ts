@@ -13,7 +13,7 @@ export type EventRow = {
   completed_at: string | null;
   group_id: string | null;
   sort_order: number;
-  /** 오늘 탭 순서. sort_order(할 일 탭 그룹 순서)와 따로 끌어 정한다 */
+  /** 오늘 탭 순서. sort_order(할 일 탭 그룹 순서)와 따로 정한다 */
   today_order: number;
   /** 반복 규칙. 'daily' | 'weekly' | 'monthly', 반복 안 하면 null */
   rrule: Repeat | null;
@@ -173,11 +173,10 @@ export async function restoreEvent(db: SQLiteDatabase, id: string) {
   await db.runAsync('UPDATE events SET deleted_at = NULL, updated_at = ? WHERE id = ?', nowIso(), id);
 }
 
-/** E-11 순서 변경: 묶음 안 항목을 이 순서대로 다시 매긴다. 할 일 탭 그룹은 sort_order, 오늘 탭 묶음은 today_order */
+/** E-11 순서 변경: 묶음 안 항목을 이 순서대로 다시 매긴다. 할 일 탭 그룹은 sort_order, 오늘 탭 '오늘 할 일'은 today_order */
 export async function setOrder(db: SQLiteDatabase, ids: string[], column: 'sort_order' | 'today_order' = 'sort_order') {
-  await db.withTransactionAsync(async () => {
-    for (const [i, id] of ids.entries()) await db.runAsync(`UPDATE events SET ${column} = ? WHERE id = ?`, i, id);
-  });
+  // 한 문장으로 바꿔야 화면이 중간 순서를 그리지 않는다
+  await db.runAsync(`UPDATE events SET ${column} = j.key FROM json_each(?) AS j WHERE events.id = j.value`, JSON.stringify(ids));
 }
 
 export async function createGroup(db: SQLiteDatabase, name: string) {

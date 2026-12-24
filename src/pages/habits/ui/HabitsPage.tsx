@@ -1,11 +1,10 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, type PressableProps, ScrollView, View } from 'react-native';
 import Animated, {
   FadeIn,
   ReduceMotion,
-  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -19,7 +18,10 @@ import {
   HABIT_SQL,
   HabitChip,
   type HabitLog,
+  isPeriodic,
   isScheduled,
+  periodCaption,
+  periodProgress,
   setHabitOrder,
   streak,
   StreakArt,
@@ -27,10 +29,21 @@ import {
   StreakBadge,
   streakUnit,
   toggleHabitLog,
-  weeklyCaption,
 } from '@/entities/habit';
 import { useQuery } from '@/shared/db';
-import { addDays, cn, formatKo, formatMD, reorderIds, useToday, WEEKDAY_KO, weekOfMonthLabel, weekStart } from '@/shared/lib';
+import {
+  addDays,
+  addMonths,
+  cn,
+  formatKo,
+  formatMD,
+  monthStart,
+  reorderIds,
+  useToday,
+  WEEKDAY_KO,
+  weekOfMonthLabel,
+  weekStart,
+} from '@/shared/lib';
 import {
   duration,
   easing,
@@ -41,15 +54,18 @@ import {
   LargeTitle,
   ListGroup,
   Lozenge,
+  MOVE_LAYOUT,
+  MoveButtons,
   PeriodNav,
+  ReorderButton,
   RollingNumber,
-  SortableItem,
   sortActions,
   spring,
   Text,
   useColor,
-  useSortable,
   useTabBarInset,
+  useChromeScroll,
+  useTabHeaderHeight,
 } from '@/shared/ui';
 
 const FILL = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
@@ -60,9 +76,13 @@ export function HabitsPage() {
   const c = useColor();
   const today = useToday();
   // 지금 보고 있는 탭을 다시 누르면 맨 위로
-  const scrollRef = useAnimatedRef<ScrollView>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const tabBarInset = useTabBarInset();
+  const headerHeight = useTabHeaderHeight();
+  const chromeScroll = useChromeScroll();
+  // 순서 변경 모드: 습관마다 연속 기록 배지 자리에 위·아래 화살표가 나온다
+  const [reordering, setReordering] = useState(false);
   const [start, setStart] = useState(weekStart(today));
   // 켜 둔 채 주가 바뀌면, 이번 주를 보던 중일 때만 새 주로 따라간다(렌더 중 상태 조정)
   const [seen, setSeen] = useState(today);
@@ -76,24 +96,25 @@ export function HabitsPage() {
   const allHabits = useQuery<Habit>(HABIT_SQL.allHabits);
   // 보관한 습관은 예정일이 없어도 남겨 둔다(편집 시트에서 보관 해제하는 길)
   const habits = allHabits.filter((h) => days.some((d) => isScheduled(h, d)) || (!!h.archived_on && h.start_date <= days[6]));
-  // 길게 눌러 끌어 순서 바꾸기. 이번 주에 안 보이는 습관까지 든 전체 순서에 적용한다(오늘 탭과 같은 순서)
-  const sort = useSortable(
-    habits.map((h) => h.id),
-    habits.length - 1,
-    (from, to) =>
-      setHabitOrder(
-        db,
-        reorderIds(
-          allHabits.map((h) => h.id),
-          habits.map((h) => h.id),
-          from,
-          to,
-        ),
+  // 이번 주에 안 보이는 습관까지 든 전체 순서에 적용한다(오늘 탭과 같은 순서)
+  const reorder = (from: number, to: number) =>
+    setHabitOrder(
+      db,
+      reorderIds(
+        allHabits.map((h) => h.id),
+        habits.map((h) => h.id),
+        from,
+        to,
       ),
-    scrollRef,
-  );
-  // 지난주와 견주려고 한 주 앞까지 읽는다
-  const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [addDays(start, -7), days[6]]);
+    );
+  const thisWeek = start === weekStart(today);
+  // 월 N회 진행을 셀 달. 이번 주를 보면 이번 달, 다른 주면 그 주 토요일이 속한 달
+  const month = monthStart(thisWeek ? today : days[6]);
+  const monthEnd = addDays(addMonths(month, 1), -1);
+  const monthLabel = month === monthStart(today) ? '이번 달' : `${Number(month.slice(5, 7))}월`;
+  // 지난주와 견주려고 한 주 앞까지, 월 N회 진행을 세려고 그달 전체를 읽는다
+  const before = addDays(start, -7);
+  const logs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [before < month ? before : month, days[6] > monthEnd ? days[6] : monthEnd]);
   // 연속 기록은 보고 있는 주와 상관없이 오늘 기준. 전체 기록 대신 오늘 탭과 같은 기간만 읽는다
   const allLogs = useQuery<HabitLog>(HABIT_SQL.logsBetween, [addDays(today, -STREAK_LOOKBACK_DAYS), today]);
   // 습관별 기록 날짜. 습관마다 전체 기록을 다시 거르지 않게 한 번에 묶는다
@@ -109,13 +130,11 @@ export function HabitsPage() {
   // 제목 아래 상태 요약: 보관하지 않은 습관 수, 일 단위 습관 중 가장 긴 현재 연속
   const active = allHabits.filter((h) => !h.archived_on);
   const activeCount = active.length;
-  const bestStreak = Math.max(
-    0,
-    ...active.filter((h) => h.frequency_type !== 'weekly').map((h) => streak(h, datesOf(h.id), today).current),
-  );
+  const bestStreak = Math.max(0, ...active.filter((h) => !isPeriodic(h)).map((h) => streak(h, datesOf(h.id), today).current));
 
-  const done = new Set(logs.map((l) => `${l.habit_id}|${l.log_date}`));
-  const isDone = (habitId: string, d: string) => done.has(`${habitId}|${d}`);
+  const done = new Map<string, Set<string>>();
+  for (const l of logs) done.set(l.habit_id, (done.get(l.habit_id) ?? new Set()).add(l.log_date));
+  const isDone = (habitId: string, d: string) => !!done.get(habitId)?.has(d);
 
   // 오늘까지의 날마다 달성률 평균. 예정 습관이 없으면 null
   const avgRate = (ds: string[]) => {
@@ -127,14 +146,14 @@ export function HabitsPage() {
   };
   const weekRate = avgRate(days);
   const prevRate = avgRate(days.map((d) => addDays(d, -7)));
-  const thisWeek = start === weekStart(today);
 
   return (
     <ScrollView
       ref={scrollRef}
+      {...chromeScroll}
       className="flex-1 bg-background"
       contentContainerClassName="gap-3 px-4"
-      contentContainerStyle={{ paddingBottom: tabBarInset }}
+      contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: tabBarInset }}
     >
       {/* 주 평균은 아래 요약 카드(WeekSummary)가 크게 보여 준다 */}
       <View className="px-1">
@@ -152,17 +171,19 @@ export function HabitsPage() {
             )
           }
           accessory={
-            !thisWeek &&
-            allHabits.length > 0 && (
-              <Pressable
-                onPress={() => setStart(weekStart(today))}
-                hitSlop={4}
-                className="h-9 justify-center rounded-full bg-default px-3.5 active:opacity-60"
-                accessibilityRole="button"
-              >
-                <Text className="text-[14px] font-semibold">이번 주</Text>
-              </Pressable>
-            )
+            <View className="flex-row gap-2">
+              {!thisWeek && allHabits.length > 0 && (
+                <Pressable
+                  onPress={() => setStart(weekStart(today))}
+                  hitSlop={4}
+                  className="h-9 justify-center rounded-full bg-default px-3.5 active:opacity-60"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-[14px] font-semibold">이번 주</Text>
+                </Pressable>
+              )}
+              {(reordering || habits.length > 1) && <ReorderButton on={reordering} onPress={() => setReordering(!reordering)} />}
+            </View>
           }
         />
       </View>
@@ -219,46 +240,44 @@ export function HabitsPage() {
               );
             })}
           </View>
-          {sort
-            .arrange(habits, (h) => h.id)
-            .map((h, i) => {
-              const doneCount = days.filter((d) => isDone(h.id, d)).length;
-              const target = h.weekly_target ?? 1;
-              const weekly = h.frequency_type === 'weekly';
-              const current = streak(h, datesOf(h.id), today).current;
-              return (
-                <SortableItem
-                  key={h.id}
-                  sort={sort}
-                  id={h.id}
-                  index={i}
-                  // 구분선은 제자리에 두고 습관 블록만 움직인다. 들어 올린 블록의 카드 바탕이 카드 안쪽 여백까지 덮게 좌우로 넓힌다
-                  before={<View className="border-t border-separator" />}
-                  className={cn('-mx-1.5 gap-1 px-1.5 pt-2.5 pb-1.5', h.archived_on && 'opacity-50')}
-                >
-                  <Pressable
-                    className="min-h-11 flex-row items-center gap-2.5 px-1 active:opacity-60"
-                    onPress={() => router.push({ pathname: '/habits/[id]/edit', params: { id: h.id } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${h.name} 편집`}
-                    {...a11yActionProps(sortActions(i, habits.length - 1, sort.drop))}
-                  >
-                    <HabitChip iconKey={h.icon_key} size={32} />
-                    <View className="flex-1">
-                      <Text className="text-[16px] leading-[22px] font-medium" numberOfLines={1}>
-                        {h.name}
-                      </Text>
-                      {/* 주 N회는 점 대신 '이번 주 3/3 완료' */}
-                      {weekly && (
-                        <Text className="text-[13px] leading-[18px] font-medium text-muted">
-                          {weeklyCaption({ done: doneCount, target })}
+          {habits.map((h, i) => {
+            const period = isPeriodic(h);
+            const monthly = h.frequency_type === 'monthly';
+            const current = streak(h, datesOf(h.id), today).current;
+            return (
+              <Animated.View key={h.id} layout={MOVE_LAYOUT}>
+                <View className="border-t border-separator" />
+                <View className={cn('gap-1 pt-2.5 pb-1.5', h.archived_on && 'opacity-50')}>
+                  <View className="flex-row items-center">
+                    <Pressable
+                      className="min-h-11 flex-1 flex-row items-center gap-2.5 px-1 active:opacity-60"
+                      onPress={() => router.push({ pathname: '/habits/[id]/edit', params: { id: h.id } })}
+                      disabled={reordering}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${h.name} 편집`}
+                      {...a11yActionProps(sortActions(i, habits.length - 1, reorder))}
+                    >
+                      <HabitChip iconKey={h.icon_key} size={32} />
+                      <View className="flex-1">
+                        <Text className="text-[16px] leading-[22px] font-medium" numberOfLines={1}>
+                          {h.name}
                         </Text>
-                      )}
-                    </View>
-                    {h.archived_on && <Lozenge label="보관" />}
-                    {/* 흰 카드 위라 메달 원 바탕은 card */}
-                    <StreakBadge count={current} unit={streakUnit(h)} surface="card" />
-                  </Pressable>
+                        {/* 주·월 N회는 '이번 주 3/3 완료', '이번 달 4/10' */}
+                        {period && (
+                          <Text className="text-[13px] leading-[18px] font-medium text-muted">
+                            {periodCaption(
+                              monthly ? monthLabel : '이번 주',
+                              periodProgress(h, done.get(h.id) ?? new Set(), monthly ? month : start),
+                            )}
+                          </Text>
+                        )}
+                      </View>
+                      {h.archived_on && <Lozenge label="보관" />}
+                      {/* 흰 카드 위라 메달 원 바탕은 card */}
+                      {!reordering && <StreakBadge count={current} unit={streakUnit(h)} surface="card" />}
+                    </Pressable>
+                    {reordering && <MoveButtons index={i} max={habits.length - 1} label={h.name} onReorder={reorder} />}
+                  </View>
                   <View className="flex-row gap-1">
                     {days.map((d) => {
                       const on = isDone(h.id, d);
@@ -307,9 +326,10 @@ export function HabitsPage() {
                       );
                     })}
                   </View>
-                </SortableItem>
-              );
-            })}
+                </View>
+              </Animated.View>
+            );
+          })}
         </ListGroup>
       )}
     </ScrollView>

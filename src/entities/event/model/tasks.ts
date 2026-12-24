@@ -37,7 +37,7 @@ export type TaskLike = {
 export const byManualOrder = (a: TaskLike, b: TaskLike) =>
   Number(!!a.completed_at) - Number(!!b.completed_at) || a.sort_order - b.sort_order;
 
-/** 오늘 탭 '오늘 할 일'·'날짜 없는 할 일': 미완료 먼저, 그다음 오늘 탭에서 정한 순서. 옛 백업을 복원해 모두 0이면 sort_order */
+/** 오늘 탭 '오늘 할 일': 미완료 먼저, 그다음 오늘 탭에서 정한 순서. 옛 백업을 복원해 모두 0이면 sort_order */
 export const byTodayOrder = (a: TaskLike & { today_order: number }, b: TaskLike & { today_order: number }) =>
   Number(!!a.completed_at) - Number(!!b.completed_at) || a.today_order - b.today_order || a.sort_order - b.sort_order;
 

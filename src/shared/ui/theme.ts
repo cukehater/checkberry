@@ -125,3 +125,29 @@ export function useOverlayShadow() {
         borderColor: 'rgba(255,255,255,0.10)',
       };
 }
+
+// 떠 있는 유리(헤더 버튼 묶음, 탭 바). 웹에서 iOS 26 Liquid Glass의 regular 재질을 흉내 낸다: 옅은 면, 흐림과 채도, 빛 받는 안쪽 테두리, 넓은 그림자
+const glass = (fill: string, blur: string, shadow: string) => ({
+  backgroundColor: fill,
+  backdropFilter: blur,
+  WebkitBackdropFilter: blur,
+  boxShadow: shadow,
+});
+const GLASS_LIGHT = glass(
+  'rgba(255,255,255,0.58)',
+  'blur(12px) saturate(180%)',
+  'inset 0 0 0 0.5px rgba(255,255,255,0.8), inset 1px 1.5px 1px rgba(255,255,255,0.95), inset -1px -1px 1px rgba(255,255,255,0.6), 0 0 0 0.5px rgba(60,40,20,0.12), 0 8px 28px rgba(60,40,20,0.18)',
+);
+const GLASS_DARK = glass(
+  'rgba(44,38,35,0.55)',
+  'blur(12px) saturate(180%)',
+  'inset 0 0 0 0.5px rgba(255,255,255,0.14), inset 1px 1.5px 1px rgba(255,255,255,0.22), inset -1px -1px 1px rgba(255,255,255,0.10), 0 8px 28px rgba(0,0,0,0.5)',
+);
+
+/** 떠 있는 유리 면. 웹(PWA)은 CSS 유리, backdrop-filter가 없는 네이티브는 불투명한 떠 있는 면 */
+export function useGlassStyle() {
+  const c = useColor();
+  const shadow = useOverlayShadow();
+  if (process.env.EXPO_OS !== 'web') return { backgroundColor: c.raisedBg, ...shadow };
+  return c.raised ? GLASS_LIGHT : GLASS_DARK;
+}

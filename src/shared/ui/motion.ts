@@ -45,7 +45,7 @@ export const haptic = {
   allDone: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
   /** 스와이프 임계를 넘는 순간 */
   threshold: () => void Haptics.selectionAsync(),
-  /** 길게 눌러 순서 바꾸기로 들어 올릴 때 */
+  /** 길게 눌러 그룹 메뉴를 열 때 */
   lift: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
   /** 삭제 확정 */
   destructive: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),

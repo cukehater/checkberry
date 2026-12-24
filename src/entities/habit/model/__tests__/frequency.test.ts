@@ -1,4 +1,4 @@
-import { dailyRate, habitRate30, isScheduled, streak, weekCount } from '../habits';
+import { dailyRate, habitRate30, isScheduled, periodProgress, streak } from '../habits';
 
 // 2026-11-15(일) ~ 2026-11-21(토)
 const base = { id: 'h', start_date: '2026-10-01', archived_on: null };
@@ -28,7 +28,7 @@ describe('습관 주기: 주 N회', () => {
     expect(isScheduled(weekly3, '2026-11-17')).toBe(true);
   });
   test('주간 완료 횟수', () => {
-    expect(weekCount(set('2026-11-14', '2026-11-15', '2026-11-21'), '2026-11-18')).toBe(2);
+    expect(periodProgress(weekly3, set('2026-11-14', '2026-11-15', '2026-11-21'), '2026-11-18')).toEqual({ done: 2, target: 3 });
   });
   test('일일 달성률 분모에서 빠진다', () => {
     expect(dailyRate([base, weekly3], (id) => id === 'h', '2026-11-18')).toBe(100);
@@ -48,7 +48,33 @@ describe('습관 주기: 주 N회', () => {
   });
 });
 
+describe('습관 주기: 월 N회', () => {
+  const monthly2 = { ...base, frequency_type: 'monthly', weekly_target: 2 };
+  test('그 달 1일부터 말일까지만 센다', () => {
+    const done = set('2026-10-31', '2026-11-01', '2026-11-30', '2026-12-01');
+    expect(periodProgress(monthly2, done, '2026-11-18')).toEqual({ done: 2, target: 2 });
+  });
+  test('매일 체크할 수 있고 일일 달성률 분모에서 빠진다', () => {
+    expect(isScheduled(monthly2, '2026-11-17')).toBe(true);
+    expect(dailyRate([monthly2], () => true, '2026-11-18')).toBeNull();
+  });
+  test('연속은 목표를 채운 달 단위로 센다. 해를 넘겨도 이어지고, 이번 달을 아직 못 채웠으면 지난달부터', () => {
+    const h = { ...monthly2, start_date: '2026-10-20' };
+    const done = set('2026-11-02', '2026-11-30', '2026-12-01', '2026-12-31', '2027-01-05');
+    expect(streak(h, done, '2027-01-10')).toEqual({ current: 2, longest: 2 });
+    expect(streak(h, new Set([...done, '2027-01-09']), '2027-01-10')).toEqual({ current: 3, longest: 3 });
+    expect(streak(h, done, '2027-02-10')).toEqual({ current: 0, longest: 2 });
+  });
+});
+
 describe('30일 달성률', () => {
+  test('월 N회 습관: 최근 30일 완료 횟수 ÷ 목표. 시작한 지 30일이 안 되면 지난 날만큼만', () => {
+    const monthly10 = { ...base, frequency_type: 'monthly', weekly_target: 10 };
+    const done = set('2026-11-10', '2026-11-12', '2026-11-14', '2026-11-16', '2026-11-18');
+    expect(habitRate30(monthly10, done, '2026-11-18')).toBe(50);
+    // 15일째, 5회 / 5회
+    expect(habitRate30({ ...monthly10, start_date: '2026-11-04' }, done, '2026-11-18')).toBe(100);
+  });
   test('매일 습관: 예정일 중 완료 비율', () => {
     const h = { ...base, start_date: '2026-11-09' }; // 최근 30일 중 예정 10일(11-09~11-18)
     expect(habitRate30(h, set('2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14'), '2026-11-18')).toBe(50);

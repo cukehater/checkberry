@@ -1,9 +1,9 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { type Ref, useState } from 'react';
-import { type ScrollView, View } from 'react-native';
+import { type ComponentRef, type Ref, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion, useAnimatedRef } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 import {
   byManualOrder,
   deleteGroup,
@@ -28,6 +28,7 @@ import {
   Icon,
   LargeTitle,
   Lozenge,
+  ReorderButton,
   SearchField,
   Segmented,
   showMenu,
@@ -35,6 +36,8 @@ import {
   Text,
   useColor,
   useTabBarInset,
+  useChromeScroll,
+  useTabHeaderHeight,
 } from '@/shared/ui';
 import { GroupCard } from './GroupCard';
 import { RenameGroupDialog } from './RenameGroupDialog';
@@ -59,22 +62,26 @@ export function TasksPage() {
   const db = useSQLiteContext();
   const c = useColor();
   const tabBarInset = useTabBarInset();
+  const headerHeight = useTabHeaderHeight();
+  const chromeScroll = useChromeScroll();
   const today = useToday();
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState('');
   const [renaming, setRenaming] = useState<Group | null>(null);
-  const scrollRef = useAnimatedRef<ScrollView>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // 지금 보고 있는 탭을 다시 누르면 맨 위로(검색어·필터는 그대로 둔다)
   useScrollToTop(scrollRef);
-  // FR-01: 방금 저장한 할 일이 보이도록 필터·검색·접힘을 풀어 둔다(렌더 중 상태 조정)
+  // 순서 변경 모드: 그룹마다 행에 위·아래 화살표가 나온다. 완료 필터는 끝낸 순서라 옮기지 않는다
+  const [reorderOn, setReorderOn] = useState(false);
+  const reordering = reorderOn && filter !== 'done';
+  // FR-01: 방금 저장한 할 일이 보이도록 필터·검색을 풀어 둔다(렌더 중 상태 조정). 접어 둔 그룹은 접힌 채로 둔다
   const highlight = useHighlight();
   const [seen, setSeen] = useState<string | undefined>();
   if (highlight && highlight !== seen) {
     setSeen(highlight);
     setFilter('all');
     setQuery('');
-    setClosed({});
   }
   const groups = useQuery<Group>(EVENT_SQL.groups);
   const q = query.trim().toLowerCase();
@@ -104,7 +111,7 @@ export function TasksPage() {
     })),
   ].filter((sec) => sec.items.length > 0);
 
-  // 끌어 옮긴 결과를 그 그룹 전체(필터·검색으로 숨은 항목 포함)에 적용한다. 숨은 항목끼리의 순서는 그대로다(E-11)
+  // 옮긴 결과를 그 그룹 전체(필터·검색으로 숨은 항목 포함)에 적용한다. 숨은 항목끼리의 순서는 그대로다(E-11)
   const reorderIn = (groupId: string | null, visible: EventRow[], from: number, to: number) => {
     const full = allEvents.filter((e) => e.group_id === groupId).sort(byManualOrder);
     const ids = reorderIds(
@@ -145,10 +152,10 @@ export function TasksPage() {
     <View className="flex-1">
       {/* 키보드가 열려도 검색 결과 끝까지 올려 볼 수 있다. KeyboardAwareScrollView는 className 대상이 아니라 style로 지정한다 */}
       <KeyboardAwareScrollView
-        // AnimatedRef는 값을 돌려주는 함수라 ref 타입과 맞지 않는다(동작은 같다)
-        ref={scrollRef as unknown as Ref<KeyboardAwareScrollViewRef>}
+        ref={scrollRef as Ref<KeyboardAwareScrollViewRef>}
+        {...chromeScroll}
         style={{ flex: 1, backgroundColor: c.bg }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabBarInset }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: headerHeight, paddingBottom: tabBarInset }}
         bottomOffset={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -156,6 +163,13 @@ export function TasksPage() {
         <View className="px-1">
           <LargeTitle
             title="할 일"
+            accessory={
+              // 옮길 것이 둘 이상인 그룹이 있을 때만. 모드를 켠 채 줄어들어도 끝낼 수 있게 남겨 둔다
+              filter !== 'done' &&
+              (reordering || sections.some((sec) => sec.items.length > 1)) && (
+                <ReorderButton on={reordering} onPress={() => setReorderOn(!reordering)} />
+              )
+            }
             chips={
               remaining > 0 && (
                 <>
@@ -213,9 +227,10 @@ export function TasksPage() {
                     today={today}
                     onToggle={(e) => toggleTask(db, e, today)}
                     onOpen={(e) => router.push({ pathname: '/event', params: { id: e.id } })}
-                    highlight={highlight}
+                    // 접힌 그룹 안의 할 일로는 스크롤하지 않는다
+                    highlight={open ? highlight : undefined}
                     scrollRef={scrollRef}
-                    // 완료 필터는 끝낸 순서라 옮기지 않는다
+                    reordering={reordering}
                     onReorder={filter === 'done' ? undefined : (from, to) => reorderIn(group?.id ?? null, sec.items, from, to)}
                   />
                 </GroupCard>

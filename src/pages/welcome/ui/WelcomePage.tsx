@@ -15,7 +15,7 @@ const BG = require('../../../../assets/images/splash-bg.jpg');
 const APP_ICON = require('../../../../assets/images/welcome-icon.png');
 
 const FEATURES: [IconName, string, string][] = [
-  ['habits', '습관', '매일, 요일 지정, 주 N회 중에서 골라요'],
+  ['habits', '습관', '매일, 요일 지정, 주·월 N회 중에서 골라요'],
   ['tasks', '할 일', '날짜, 반복, 중요도를 정해요'],
   ['phone', '오프라인', '로그인 없이 이 기기에만 저장돼요'],
 ];

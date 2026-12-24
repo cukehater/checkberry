@@ -32,6 +32,7 @@ import {
   Icon,
   Input,
   ListGroup,
+  PeriodNav,
   Section,
   Segmented,
   SheetHeader,
@@ -42,19 +43,20 @@ import {
   useColor,
   useSheetGuard,
 } from '@/shared/ui';
-import { habitSchema } from '../model/schema';
+import { habitSchema, MAX_MONTHLY } from '../model/schema';
 import { DateCard } from './DateCard';
 import { IconPicker } from './IconPicker';
 
-type Frequency = 'daily' | 'weekdays' | 'weekly';
+type Frequency = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 const FREQUENCIES = [
   ['daily', '매일'],
   ['weekdays', '요일 지정'],
   ['weekly', '주 N회'],
+  ['monthly', '월 N회'],
 ] as const;
 const TIMES = (['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, `${n}회`] as const);
 
-// S06 습관 등록·편집(3-2-1). 완료 체크형, 주기는 매일·요일 지정·주 N회
+// S06 습관 등록·편집(3-2-1). 완료 체크형, 주기는 매일·요일 지정·주 N회·월 N회
 export function HabitEditPage({ id }: { id?: string }) {
   const db = useSQLiteContext();
   const c = useColor();
@@ -68,6 +70,7 @@ export function HabitEditPage({ id }: { id?: string }) {
   const [frequency, setFrequency] = useState<Frequency>('daily');
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [weeklyTarget, setWeeklyTarget] = useState(3);
+  const [monthlyTarget, setMonthlyTarget] = useState(4);
   const logs = useQuery<HabitLog>(HABIT_SQL.logsOf, [id ?? '']);
   // 저장을 누른 횟수. 0보다 크면 오류를 보여 주고, 바뀔 때마다 오류 칸이 다시 흔들린다
   const [attempts, setAttempts] = useState(0);
@@ -84,13 +87,14 @@ export function HabitEditPage({ id }: { id?: string }) {
       setStartDate(h.start_date);
       setFrequency(h.frequency_type as Frequency);
       setWeekdays([...parseWeekdays(h.weekdays)]);
-      setWeeklyTarget(h.weekly_target ?? 3);
+      if (h.frequency_type === 'monthly') setMonthlyTarget(h.weekly_target ?? 4);
+      else setWeeklyTarget(h.weekly_target ?? 3);
       setLoaded(true);
     });
   }, [db, id]);
 
-  const { close, once } = useSheetGuard(JSON.stringify([name, icon, startDate, frequency, weekdays, weeklyTarget]), loaded);
-  // 통계는 저장된 습관 기준(편집 중인 값이 아니라). 단위는 배지와 같은 일·주
+  const { close, once } = useSheetGuard(JSON.stringify([name, icon, startDate, frequency, weekdays, weeklyTarget, monthlyTarget]), loaded);
+  // 통계는 저장된 습관 기준(편집 중인 값이 아니라). 단위는 배지와 같은 일·주·개월
   const stats = habit
     ? (() => {
         const done = new Set(logs.map((l) => l.log_date));
@@ -109,7 +113,7 @@ export function HabitEditPage({ id }: { id?: string }) {
       })()
     : null;
   const trimmed = name.trim();
-  const errors = fieldErrors(habitSchema, { name, startDate, frequency, weekdays, weeklyTarget });
+  const errors = fieldErrors(habitSchema, { name, startDate, frequency, weekdays, weeklyTarget, monthlyTarget });
   const shown = attempts ? errors : {};
 
   const save = once(async () => {
@@ -127,7 +131,7 @@ export function HabitEditPage({ id }: { id?: string }) {
       start_date: startDate,
       frequency_type: frequency,
       weekdays: frequency === 'weekdays' ? [...weekdays].sort().join(',') : null,
-      weekly_target: frequency === 'weekly' ? weeklyTarget : null,
+      weekly_target: frequency === 'weekly' ? weeklyTarget : frequency === 'monthly' ? monthlyTarget : null,
     };
     // 시작일을 뒤로 옮겨 그 전 체크 기록이 남게 되면, 확인을 받고 지운다(5초 실행취소)
     const before = habit ? logs.filter((l) => l.log_date < startDate).length : 0;
@@ -277,6 +281,18 @@ export function HabitEditPage({ id }: { id?: string }) {
       {frequency === 'weekly' && (
         <Section title="주당 횟수">
           <Segmented options={TIMES} value={String(weeklyTarget)} onChange={(n) => setWeeklyTarget(Number(n))} />
+        </Section>
+      )}
+
+      {frequency === 'monthly' && (
+        <Section title="월 횟수">
+          <PeriodNav
+            label={`${monthlyTarget}회`}
+            onPrev={() => setMonthlyTarget(Math.max(1, monthlyTarget - 1))}
+            onNext={() => setMonthlyTarget(Math.min(MAX_MONTHLY, monthlyTarget + 1))}
+            prevLabel="한 번 줄이기"
+            nextLabel="한 번 늘리기"
+          />
         </Section>
       )}
 
