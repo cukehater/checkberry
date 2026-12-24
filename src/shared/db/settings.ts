@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from './client';
 
 export async function getSetting(db: SQLiteDatabase, key: string) {
   return (await db.getFirstAsync<{ value: string | null }>('SELECT value FROM settings WHERE key = ?', key))?.value ?? null;

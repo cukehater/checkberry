@@ -1,8 +1,6 @@
-import { getRandomBytes } from 'expo-crypto';
-
 /** UUID v7(RFC 9562): 앞 48비트가 ms 타임스탬프라 시간순 정렬된다 */
 export function uuidv7(): string {
-  const b = getRandomBytes(16);
+  const b = crypto.getRandomValues(new Uint8Array(16));
   let ts = Date.now();
   for (let i = 5; i >= 0; i--) {
     b[i] = ts % 256;

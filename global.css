@@ -1,206 +1,377 @@
 @import 'tailwindcss';
-@import 'uniwind';
-@import 'heroui-native/styles';
 
-@source './node_modules/heroui-native/lib';
+/* 화면 모드는 기기 설정이 아니라 html의 dark 클래스를 따른다(features/theme이 붙인다) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
-checkberry 디자인 키트 테마. HeroUI Native 테마 변수를 덮어쓴다. 크림 바닥(background) 위 흰 면(surface),
-포인트는 베리 빨강(accent) 하나, 진행은 잎 초록(success). 라이트·다크는 기기 설정을 따른다.
-className을 못 쓰는 곳은 src/shared/ui/theme.ts의 useColor()가 같은 값을 쓴다. 색을 바꾸면 둘과 app.json 스플래시 색을 같이 고친다.
-글꼴은 시스템 글꼴(iOS: SF Pro + Apple SD Gothic Neo)이고 fontFamily를 지정하지 않는다.
+Checkberry 테마. 크림 바닥(background) 위 흰 면(card), 포인트는 베리 빨강(accent) 하나, 진행은 잎 초록(success).
+색은 여기 한 곳에만 적는다. 바탕색을 바꾸면 index.html의 첫 바탕색과 public/manifest.json도 같이 고친다.
 */
-/* ── 1. HeroUI 테마 변수 덮어쓰기 ───────────────────────────── */
+/* ── 1. 색 값 ───────────────────────────────────────────── */
 @layer theme {
   :root {
-    @variant light {
-      --background: #fdf8ec; /* 크림 */
-      --foreground: #1f1a17;
+    --background: #fdf8ec; /* 크림 */
+    --foreground: #1f1a17;
+    --card: #ffffff;
+    --surface-secondary: #f8f3ea; /* 습관 타일 */
+    --elevated: #ffffff; /* 다이얼로그 */
+    --sheet: #fdf8ec; /* 시트 바닥 */
+    --backdrop: rgba(48, 36, 24, 0.34); /* 다이얼로그 스크림 */
 
-      --surface: #ffffff;
-      --surface-foreground: #1f1a17;
-      --surface-secondary: #f8f3ea; /* 습관 타일, 입력 바탕 */
-      --surface-tertiary: #f2ece1;
-      --overlay: #ffffff;
-      --overlay-foreground: #1f1a17;
-      --backdrop: rgba(48, 36, 24, 0.34); /* 다이얼로그 스크림 */
+    --muted: #6b635b; /* 카드 위 5.9:1 */
+    --default: #eee7da; /* 보조 버튼, 탭 트랙 */
+    --track: #d9cfbf; /* 꺼진 스위치, 빈 마디 테두리 */
+    --border: #e8e0d2;
+    --border-strong: #958b80; /* 안 체크한 체크 상자 테두리, 카드 위 3.3:1 */
+    --separator: #efe8dc;
+    --segment: #ffffff;
+    --field: #ffffff;
+    --field-border: transparent;
 
-      --muted: #6b635b; /* 카드 위 5.9:1 */
-      --default: #eee7da; /* 보조 버튼, 탭 트랙 */
-      --default-foreground: #1f1a17;
+    --accent: #e11d48; /* 베리 빨강 · 흰 글자 4.70:1 */
+    --accent-soft: #ffe4e9;
+    --accent-ink: #b4123a; /* 5.68:1 */
+    --success: #5ea61c; /* 잎 초록 */
+    --success-soft: #eaf5dd;
+    --success-ink: #3b6e10; /* 5.4:1 */
+    --warning: #f5a524; /* 호박(ember) */
+    --warning-soft: #fff1d6;
+    --warning-ink: #8a5300; /* 5.7:1 */
+    --danger: #c2410c; /* 벽돌색 · 흰 글자 5.18:1 */
+    --danger-soft: #fdebdf;
+    --danger-ink: #b23a0b; /* 5.17:1 */
+    --danger-line: #c2410c; /* 오류 입력칸 테두리 */
+    --frost-soft: #e6f1f8; /* 연속 1단계(얼음), 낮은 중요도 */
+    --frost-ink: #2f5d7c;
+    --task: #5ea61c; /* 할 일(체크 상자). 라이트는 잎 초록 */
+    --task-foreground: #ffffff;
+    --task-soft: #eaf5dd;
+    --task-ink: #3b6e10;
 
-      --accent: #e11d48; /* 베리 빨강 · 흰 글자 4.70:1 */
-      --accent-foreground: #ffffff;
+    /* 카드는 옅은 갈색 그림자, 떠 있는 면은 더 넓은 그림자 */
+    --card-shadow: 0 2px 4px rgba(60, 40, 20, 0.08);
+    --overlay-shadow: 0 8px 14px rgba(60, 40, 20, 0.12);
+    --panel-shadow: 0 -4px 14px rgba(60, 40, 20, 0.12);
+    /* iOS 26 Liquid Glass의 regular 재질: 옅은 면, 빛 받는 안쪽 테두리, 넓은 그림자 */
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.8), inset 1px 1.5px 1px rgba(255, 255, 255, 0.95),
+      inset -1px -1px 1px rgba(255, 255, 255, 0.6), 0 0 0 0.5px rgba(60, 40, 20, 0.12), 0 8px 28px rgba(60, 40, 20, 0.18);
+  }
 
-      --field-background: #ffffff;
-      --field-foreground: #1f1a17;
-      --field-placeholder: #6f675f;
+  :root.dark {
+    --background: #120e0d;
+    --foreground: #fbf6ee;
+    --card: #1d1917;
+    --surface-secondary: #27221f;
+    --elevated: #2a2420; /* 카드보다 한 층 밝게 */
+    --sheet: #171311;
+    --backdrop: rgba(0, 0, 0, 0.62);
 
-      --success: #5ea61c; /* 잎 초록 */
-      --success-foreground: #1f1a17;
-      --warning: #f5a524;
-      --warning-foreground: #1f1a17;
-      --danger: #c2410c; /* 벽돌색 · 흰 글자 5.18:1 */
-      --danger-foreground: #ffffff;
+    --muted: #b5aca3; /* 카드 위 7.8:1 */
+    --default: #2e2825;
+    --track: #544a43;
+    --border: #332c28;
+    --border-strong: #7a7069; /* 카드 위 3.6:1 */
+    --separator: #2f2925;
+    --segment: #4a423d;
+    --field: #1d1917;
+    --field-border: rgba(255, 255, 255, 0.07);
 
-      --segment: #ffffff;
-      --segment-foreground: #1f1a17;
-      --border: #e8e0d2;
-      --separator: #efe8dc;
-      --focus: #e11d48;
+    --accent-soft: #3b1520;
+    --accent-ink: #ff8fa6; /* 7.41:1 */
+    --success: #6dbe2a;
+    --success-soft: #1e2c13;
+    --success-ink: #a6da74; /* 9.1:1 */
+    --warning: #f7b750;
+    --warning-soft: #2a1f0b;
+    --warning-ink: #f4c978; /* 10.4:1 */
+    --danger: #c8401a; /* 흰 글자 5.00:1 */
+    --danger-soft: #3a1d12;
+    --danger-ink: #f59a70; /* 7.14:1 */
+    --danger-line: #f0763a;
+    --frost-soft: #14232e;
+    --frost-ink: #9bc8e6;
+    --task: #6fb3e0; /* 다크의 할 일은 서리 파랑 */
+    --task-foreground: #120e0d;
+    --task-soft: #14232e;
+    --task-ink: #9bc8e6;
 
-      --surface-shadow: 0 2px 4px 0 rgba(60, 40, 20, 0.04), 0 1px 2px 0 rgba(60, 40, 20, 0.06), 0 0 1px 0 rgba(60, 40, 20, 0.08);
-      --overlay-shadow: 0 2px 8px 0 rgba(60, 40, 20, 0.04), 0 14px 28px 0 rgba(60, 40, 20, 0.1), 0 0 0 1px rgba(60, 40, 20, 0.05);
-      --field-shadow: 0 2px 4px 0 rgba(60, 40, 20, 0.04), 0 1px 2px 0 rgba(60, 40, 20, 0.06), 0 0 1px 0 rgba(60, 40, 20, 0.08);
+    /* 바닥과 카드의 밝기 차이가 작아 그림자 대신 1px 윤곽선으로 층을 나눈다 */
+    --card-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --overlay-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 16px rgba(0, 0, 0, 0.5);
+    --panel-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 -4px 16px rgba(0, 0, 0, 0.5);
+    --glass: rgba(44, 38, 35, 0.55);
+    --glass-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 1px 1.5px 1px rgba(255, 255, 255, 0.22),
+      inset -1px -1px 1px rgba(255, 255, 255, 0.1), 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+}
 
-      /* checkberry 전용: soft 바탕과 그 위 글자색 (HeroUI 계산값 대신 고정값) */
-      --cb-accent-tint: #ffe4e9;
-      --cb-accent-ink: #b4123a; /* 5.68:1 */
-      --cb-success-tint: #eaf5dd; /* 잎 soft: 링 트랙, 캘린더 막대, 할 일 버튼 */
-      --cb-success-ink: #3b6e10; /* 5.4:1 */
-      --cb-warning-tint: #fff1d6; /* 호박(ember): 우선순위, 연속 3단계 */
-      --cb-warning-ink: #8a5300; /* 5.7:1 */
-      --cb-danger-tint: #fdebdf;
-      --cb-danger-ink: #b23a0b; /* 5.17:1 */
-      --cb-track: #d9cfbf; /* 꺼진 스위치, 빈 마디 테두리 */
-      --cb-border-strong: #958b80; /* 안 체크한 체크 상자 테두리, 카드 위 3.3:1 */
-      --cb-task: #5ea61c; /* 할 일(체크 상자, 오늘 링 안쪽, 캘린더 점). 라이트는 잎 초록 */
-      --cb-task-fg: #ffffff;
-      --cb-task-tint: #eaf5dd;
-      --cb-task-ink: #3b6e10;
-      --cb-frost-tint: #e6f1f8; /* 연속 1단계(얼음) */
-      --cb-frost-ink: #2f5d7c;
-      --cb-danger-line: #c2410c; /* 오류 입력칸 테두리 */
-      --cb-sheet: #fdf8ec; /* 시트 바닥 */
+/* ── 2. Tailwind 클래스로 잇기 ─────────────────────────────── */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-elevated: var(--elevated);
+  --color-sheet: var(--sheet);
+  --color-backdrop: var(--backdrop);
+  --color-muted: var(--muted);
+  --color-default: var(--default);
+  --color-track: var(--track);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-separator: var(--separator);
+  --color-segment: var(--segment);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-line: var(--danger-line);
+  --color-frost-soft: var(--frost-soft);
+  --color-frost-ink: var(--frost-ink);
+  --color-task: var(--task);
+  --color-task-foreground: var(--task-foreground);
+  --color-task-soft: var(--task-soft);
+  --color-task-ink: var(--task-ink);
+  --shadow-card: var(--card-shadow);
+  --shadow-overlay: var(--overlay-shadow);
+  --shadow-panel: var(--panel-shadow);
+}
+
+@theme {
+  /* 글자 크기는 이 7단계만 쓴다. 줄 높이와 자간이 함께 정해진다(줄 높이는 모두 짝수라 4px 격자에 맞는다) */
+  --text-*: initial;
+  --text-xs: 12px; /* 배지, 탭 라벨, 요일, 단위 */
+  --text-xs--line-height: 16px;
+  --text-sm: 14px; /* 보조 글, 필드 머리글, 칩, 세그먼트, 36px 버튼 */
+  --text-sm--line-height: 20px;
+  --text-base: 16px; /* 행 제목, 입력, 44px 이상 버튼 */
+  --text-base--line-height: 24px;
+  --text-lg: 18px; /* 카드·시트·다이얼로그 제목 */
+  --text-lg--line-height: 24px;
+  --text-lg--letter-spacing: -0.2px;
+  --text-xl: 20px; /* 기간 이동, 통계 숫자 */
+  --text-xl--line-height: 28px;
+  --text-xl--letter-spacing: -0.3px;
+  --text-2xl: 28px; /* 진행 링 숫자 */
+  --text-2xl--line-height: 36px;
+  --text-2xl--letter-spacing: -0.5px;
+  --text-3xl: 34px; /* 화면 큰 제목, 주 평균, 워드마크 */
+  --text-3xl--line-height: 40px;
+  --text-3xl--letter-spacing: -0.5px;
+
+  --shadow-thumb: 0 1px 2px rgba(0, 0, 0, 0.1);
+
+  /* 곡선: standard 대부분, exit 나갈 때, draw 체크 획, burst 파편 */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-draw: cubic-bezier(0.3, 0.7, 0.3, 1);
+  --ease-burst: cubic-bezier(0.15, 0.7, 0.3, 1);
+
+  --animate-fade: fade 160ms var(--ease-standard);
+  --animate-rise: rise 400ms var(--ease-standard) backwards;
+  --animate-grow: grow 160ms var(--ease-standard);
+  --animate-draw: draw 280ms 80ms var(--ease-draw) backwards;
+  --animate-burst: burst 900ms var(--ease-burst) both;
+  --animate-shard: burst 260ms var(--ease-burst) both;
+
+  @keyframes fade {
+    from {
+      opacity: 0;
     }
-
-    @variant dark {
-      --background: #120e0d;
-      --foreground: #fbf6ee;
-
-      --surface: #1d1917;
-      --surface-foreground: #fbf6ee;
-      --surface-secondary: #27221f;
-      --surface-tertiary: #2b2522;
-      --overlay: #2a2420; /* surface-raised: 다이얼로그, 탭 바, 키보드 막대. 카드보다 한 층 밝게 */
-      --overlay-foreground: #fbf6ee;
-      --backdrop: rgba(0, 0, 0, 0.62);
-
-      --muted: #b5aca3; /* 카드 위 7.8:1 */
-      --default: #2e2825;
-      --default-foreground: #fbf6ee;
-
-      --accent: #e11d48;
-      --accent-foreground: #ffffff;
-
-      --field-background: #1d1917;
-      --field-foreground: #fbf6ee;
-      --field-border: rgba(255, 255, 255, 0.07); /* 다크는 그림자가 없어 카드와 같은 1pt 윤곽선으로 입력칸을 구분한다 */
-      --field-placeholder: #a8a099;
-
-      --success: #6dbe2a;
-      --success-foreground: #120e0d;
-      --warning: #f7b750;
-      --warning-foreground: #120e0d;
-      --danger: #c8401a; /* 흰 글자 5.00:1 */
-      --danger-foreground: #ffffff;
-
-      --segment: #4a423d;
-      --segment-foreground: #fbf6ee;
-      --border: #332c28;
-      --separator: #2f2925;
-      --focus: #e11d48;
-
-      --surface-shadow: 0 0 0 0 transparent;
-      --overlay-shadow: 0 0 0 1px rgba(255, 240, 230, 0.08), 0 16px 32px 0 rgba(0, 0, 0, 0.5);
-      --field-shadow: 0 0 0 0 transparent;
-
-      --cb-accent-tint: #3b1520;
-      --cb-accent-ink: #ff8fa6; /* 7.41:1 */
-      --cb-success-tint: #1e2c13;
-      --cb-success-ink: #a6da74; /* 9.1:1 */
-      --cb-warning-tint: #2a1f0b;
-      --cb-warning-ink: #f4c978; /* 10.4:1 */
-      --cb-danger-tint: #3a1d12;
-      --cb-danger-ink: #f59a70; /* 7.14:1 */
-      --cb-track: #544a43;
-      --cb-border-strong: #7a7069; /* 카드 위 3.6:1 */
-      --cb-task: #6fb3e0; /* 다크의 할 일은 서리 파랑 */
-      --cb-task-fg: #120e0d;
-      --cb-task-tint: #14232e;
-      --cb-task-ink: #9bc8e6;
-      --cb-frost-tint: #14232e;
-      --cb-frost-ink: #9bc8e6;
-      --cb-danger-line: #f0763a;
-      --cb-sheet: #171311;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(25px);
+    }
+  }
+  @keyframes grow {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+  /* 체크 획(길이 1로 맞춘 선)이 그어진다 */
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  /* 파편. 부르는 쪽이 --dx, --dy로 날아갈 자리를 준다 */
+  @keyframes burst {
+    from {
+      opacity: 0;
+      transform: translate(calc(var(--dx) * var(--from, 0)), calc(var(--dy) * var(--from, 0))) scale(var(--scale-from, 0.3));
+    }
+    15% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) scale(var(--scale-to, 1));
     }
   }
 }
 
-/* ── 2. soft 색을 고정값으로, 전용 색을 Tailwind 클래스로 ─────── */
-@theme inline {
-  --color-accent-soft: var(--cb-accent-tint);
-  --color-accent-soft-foreground: var(--cb-accent-ink);
-  --color-success-soft: var(--cb-success-tint);
-  --color-success-soft-foreground: var(--cb-success-ink);
-  --color-warning-soft: var(--cb-warning-tint);
-  --color-warning-soft-foreground: var(--cb-warning-ink);
-  --color-danger-soft: var(--cb-danger-tint);
-  --color-danger-soft-foreground: var(--cb-danger-ink);
-  --color-track: var(--cb-track); /* bg-track, border-track */
-  --color-border-strong: var(--cb-border-strong);
-  --color-frost-soft: var(--cb-frost-tint);
-  --color-frost-soft-foreground: var(--cb-frost-ink);
-  --color-danger-line: var(--cb-danger-line);
-  --color-sheet: var(--cb-sheet);
-  --color-task: var(--cb-task); /* bg-task: 할 일 색(라이트 잎, 다크 서리 파랑) */
-  --color-task-soft: var(--cb-task-tint);
-  --color-task-soft-foreground: var(--cb-task-ink);
+/* ── 3. 화면 가장자리 치수 ──────────────────────────────────── */
+/* 폭이 400px보다 좁으면 앱 전체를 그 비율로 줄여 400px 화면과 같은 배치로 보인다. 숫자로 등록해 스크립트가 읽는다(appScale) */
+@property --scale {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+:root {
+  --scale: min(1, 100vw / 400px);
+  --app-width: 500px; /* 앱 최대 너비. PC에서도 휴대폰 화면처럼 가운데 한 열로 보인다 */
+  /* 안전 영역은 기기의 실제 크기라 앱을 줄여도 줄지 않게 한다. env()를 직접 쓰지 않고 이 값을 쓴다 */
+  --safe-top: calc(env(safe-area-inset-top) / var(--scale));
+  --safe-bottom: calc(env(safe-area-inset-bottom) / var(--scale));
+  /* 다이내믹 아일랜드 기기(안전 영역 50 초과)의 상태 바는 안전 영역보다 5px 작다 */
+  --status-bar: calc(min(env(safe-area-inset-top), max(50px, env(safe-area-inset-top) - 5px)) / var(--scale));
+  /* 헤더 띠: 상태 바 + 버튼 줄 60 */
+  --tab-header: calc(var(--status-bar) + 60px);
+  /* 탭 화면 본문이 시작하는 자리: 헤더 + 아래 22 */
+  --tab-content-top: calc(var(--tab-header) + 22px);
+  /* 떠 있는 탭 바(높이 62): 홈 막대가 있으면 안전 영역 안으로 10 내려 앉고, 없으면 16 띄운다 */
+  --tab-bar-bottom: max(var(--safe-bottom) - 10px, 16px);
+  /* 탭 화면 스크롤의 아래 여백(탭 바 자리 + 16의 절반). 탭 바보다 낮아서 목록 끝에서는 탭 바가 숨는다(chrome.tsx) */
+  --tab-bar-inset: calc((var(--tab-bar-bottom) + 78px) / 2);
+  /* 화면 키보드가 가린 높이. trackKeyboard(shared/lib)가 바꾼다 */
+  --keyboard: 0px;
 }
 
-/* ── 3. 글자 단계 (시스템 글꼴, fontFamily 지정 없음) ──────────── */
-@theme {
-  --text-display: 34px;
-  --text-display--line-height: 40px;
-  --text-display--font-weight: 700;
-  --text-display--letter-spacing: -0.8px;
-
-  --text-title: 28px;
-  --text-title--line-height: 34px;
-  --text-title--font-weight: 700;
-  --text-title--letter-spacing: -0.6px;
-
-  --text-heading: 20px;
-  --text-heading--line-height: 28px;
-  --text-heading--font-weight: 600;
-
-  --text-section: 18px;
-  --text-section--line-height: 24px;
-  --text-section--font-weight: 600;
-
-  --text-body-strong: 16px;
-  --text-body-strong--line-height: 22px;
-  --text-body-strong--font-weight: 500;
-
-  --text-body: 16px;
-  --text-body--line-height: 24px;
-
-  --text-meta: 14px;
-  --text-meta--line-height: 20px;
-  --text-meta--font-weight: 500;
-
-  --text-caption: 13px;
-  --text-caption--line-height: 18px;
-  --text-caption--font-weight: 500;
-
-  --text-tab: 11px;
-  --text-tab--line-height: 13px;
-  --text-tab--font-weight: 600;
+/* ── 4. 바탕 규칙 ───────────────────────────────────────────── */
+@layer base {
+  html {
+    height: 100%;
+    zoom: var(--scale);
+    background: var(--background);
+    color: var(--foreground);
+    line-height: normal;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', Roboto, 'Segoe UI', sans-serif;
+    /* 한국어가 글자 중간이 아니라 어절 단위로 줄바꿈되게 한다 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+    /* 길게 누를 때 뜨는 메뉴와 글자 선택을 끈다. 입력칸은 그대로 선택된다 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  /* iOS는 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. 앱을 줄여 그려도 입력칸 글자만은 실제 16px로 둔다 */
+  @supports (-webkit-touch-callout: none) {
+    input,
+    textarea {
+      font-size: calc(16px / var(--scale)) !important;
+    }
+  }
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  /* iOS 26 이후 홈 화면 앱은 위쪽에 고정 요소가 없으면 화면 상단을 흐리게 덮는다. 앱 전체를 고정해 머리글이 번지지 않게 한다.
+     hidden이 아니라 clip이다. 숨은 탭 바가 아래로 나가 있어 hidden이면 포커스 이동 같은 자동 스크롤이 앱 전체를 밀어 올린다 */
+  #root {
+    position: fixed;
+    inset: 0;
+    max-width: var(--app-width);
+    margin-inline: auto;
+    /* 넓은 화면에서 앱의 양옆 경계. 휴대폰에서는 화면 밖이라 보이지 않는다 */
+    box-shadow: 0 0 0 1px var(--separator);
+    overflow: clip;
+    touch-action: manipulation;
+  }
+  /* 브라우저가 내용이 바뀔 때 스크롤 위치를 스스로 보정하지 않게 한다. 순서를 옮길 때 화면이 한 행만큼 튄다 */
+  #root * {
+    overflow-anchor: none;
+  }
+  /* 스크롤바는 모든 화면에서 숨긴다(스크롤은 그대로 된다) */
+  * {
+    scrollbar-width: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  svg {
+    flex-shrink: 0;
+  }
+  textarea {
+    resize: none;
+  }
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  input,
+  textarea {
+    caret-color: var(--accent);
+    /* 캐럿과 칸 자체 테두리로 포커스를 보여 준다 */
+    outline: none;
+  }
+  input[type='search']::-webkit-search-decoration,
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+  /* 손가락으로 쓰는 기기에서는 다이얼로그가 닫히며 돌려받은 포커스 테두리를 그리지 않는다. 키보드·마우스 기기는 그대로 보인다 */
+  @media (hover: none) and (pointer: coarse) {
+    :focus-visible {
+      outline: none;
+    }
+  }
+  /* 동작 줄이기: CSS 움직임은 바로 끝난다. motion 컴포넌트는 MotionConfig가 맡는다 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+    }
+  }
 }
 
-/* 프로젝트 전용 별칭: 목록 카드(card), 다이얼로그 면(elevated), 탭 바(bar). elevated·bar는 다크에서 카드보다 밝은 surface-raised */
-@theme inline {
-  --color-card: var(--surface);
-  --color-elevated: var(--overlay);
-  --color-bar: var(--overlay);
+/* 보이는 크기보다 누르는 영역을 사방으로 넓힌다(hit-4 = 4px) */
+@utility hit-* {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(--value(integer) * -1px);
+  }
+}
+
+/* 떠 있는 유리 면(헤더 버튼 묶음, 탭 바) */
+@utility glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: var(--glass-shadow);
 }

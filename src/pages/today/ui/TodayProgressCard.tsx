@@ -1,43 +1,30 @@
-import { Surface } from 'heroui-native';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { CelebrationBurst, duration, easing, haptic, RollingNumber, spring, Text, useCardStyle, useColor } from '@/shared/ui';
+import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/shared/lib';
+import { CelebrationBurst, haptic, play, popFrames, RollingNumber } from '@/shared/ui';
 import { ProgressRings } from './ProgressRings';
 
 /** 베리 파편이 퍼지는 판 크기. 카드 위아래 밖까지 나간다 */
 const BURST = 240;
 
-/** 범례 한 줄: 점 + 이름 + 굴러가는 n/m, 아래에 링과 같은 색의 6pt 막대 */
-function LegendRow({ color, soft, label, done, total }: { color: string; soft: string; label: string; done: number; total: number }) {
-  const reduce = useReducedMotion();
-  const ratio = total ? done / total : 0;
-  const w = useSharedValue(ratio);
-  useEffect(() => {
-    w.set(reduce ? ratio : withTiming(ratio, { duration: duration.ring, easing: easing.standard }));
-  }, [ratio, reduce, w]);
-  const bar = useAnimatedStyle(() => ({ width: `${w.get() * 100}%` }));
+/** 범례 한 줄: 점 + 이름 + 굴러가는 n/m, 아래에 링과 같은 색의 6px 막대 */
+function LegendRow({ color, track, label, done, total }: { color: string; track: string; label: string; done: number; total: number }) {
   return (
-    <View className="gap-[7px]">
-      <View className="flex-row items-center gap-2">
-        <View className="h-[9px] w-[9px] rounded-full" style={{ backgroundColor: color }} />
-        <Text className="flex-1 text-[14px] leading-5 font-medium text-muted">{label}</Text>
-        <View className="flex-row items-end">
-          <RollingNumber value={done} className="text-[16px] leading-5 font-bold" />
-          <Text className="text-[16px] leading-5 font-medium text-muted tabular-nums">/{total}</Text>
-        </View>
-      </View>
-      <View className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: soft }}>
-        <Animated.View className="h-full rounded-full" style={[{ backgroundColor: color }, bar]} />
-      </View>
-    </View>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <span className={cn('size-2 rounded-full', color)} />
+        <span className="flex-1 text-sm font-medium text-muted">{label}</span>
+        <span className="flex items-end text-base tabular-nums">
+          <RollingNumber value={done} className="font-bold" />
+          <span className="font-medium text-muted">/{total}</span>
+        </span>
+      </div>
+      <div className={cn('h-1.5 overflow-hidden rounded-full', track)}>
+        <div
+          className={cn('h-full rounded-full transition-[width] duration-[600ms] ease-standard', color)}
+          style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -62,10 +49,7 @@ export function TodayProgressCard({
   allDone: boolean;
   finishing: boolean;
 }) {
-  const c = useColor();
-  const card = useCardStyle();
-  const reduce = useReducedMotion();
-  const pop = useSharedValue(1);
+  const card = useRef<HTMLDivElement>(null);
   // 완료로 바뀐 순간을 렌더 중에 잡는다(이 화면에서 직접 끝냈을 때만 축하 회차를 올린다)
   const [prevDone, setPrevDone] = useState(allDone);
   const [burst, setBurst] = useState(0);
@@ -75,26 +59,16 @@ export function TodayProgressCard({
   }
   useEffect(() => {
     if (!burst) return;
-    haptic.allDoneStrong();
-    if (!reduce) pop.set(withSequence(withTiming(0.96, { duration: 90 }), withSpring(1, spring.pop)));
-  }, [burst, reduce, pop]);
-  const cardStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
+    haptic.allDone();
+    play(card.current, popFrames(0.96, 1.02), 420);
+  }, [burst]);
 
   return (
     // 파편이 카드 밖 위·아래 카드 위로 보이게 z-10
-    <Animated.View className="z-10" style={cardStyle}>
-      {/* 라이트는 HeroUI Surface 그림자, 다크는 다른 카드와 같은 1pt 윤곽선 */}
-      <Surface variant="default" className="gap-3 rounded-3xl p-4" style={c.raised ? undefined : card}>
-        <Text
-          className="text-[18px] leading-6 font-semibold"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          accessibilityRole="header"
-        >
-          {title}
-        </Text>
-        <View className="flex-row items-center gap-5">
+    <div ref={card} className="relative z-10">
+      <div className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-card">
+        <h2 className="truncate text-lg font-semibold">{title}</h2>
+        <div className="flex items-center gap-5">
           <ProgressRings
             habitsDone={habitsDone}
             habitsTotal={habitsTotal}
@@ -102,19 +76,17 @@ export function TodayProgressCard({
             tasksTotal={tasksTotal}
             allDone={allDone}
           />
-          <View className="min-w-0 flex-1 gap-4">
-            <LegendRow color={c.ringHabit} soft={c.ringHabitSoft} label="습관" done={habitsDone} total={habitsTotal} />
-            <LegendRow color={c.ringTask} soft={c.ringTaskSoft} label="할 일" done={tasksDone} total={tasksTotal} />
-          </View>
-        </View>
-      </Surface>
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <LegendRow color="bg-accent" track="bg-accent-soft" label="습관" done={habitsDone} total={habitsTotal} />
+            <LegendRow color="bg-success" track="bg-success-soft" label="할 일" done={tasksDone} total={tasksTotal} />
+          </div>
+        </div>
+      </div>
       {burst > 0 && (
-        <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-          <View style={{ width: BURST, height: BURST }}>
-            <CelebrationBurst key={burst} size={BURST} />
-          </View>
-        </View>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <CelebrationBurst key={burst} size={BURST} />
+        </div>
       )}
-    </Animated.View>
+    </div>
   );
 }

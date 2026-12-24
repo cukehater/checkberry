@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-20T13:40:00Z",
-  "title": "Design System: checkberry",
+  "title": "Design System: Checkberry",
   "extensions": {
     "colorMeta": {
       "blueberry": { "role": "primary", "displayName": "Blueberry", "canonical": "#4A55C9" },

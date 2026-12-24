@@ -1,33 +1,25 @@
 import { memo } from 'react';
-import Svg, { Path } from 'react-native-svg';
 
-type Paths = Record<string, string | readonly string[]>;
+// 전체 아이콘 경로(약 1500개, 약 550KB)는 따로 나눈 파일에 있다. 앱을 열 때 첫 화면을 그리기 전에 받아 둔다
+let paths: Record<string, string | readonly string[]> = {};
+export async function loadPhosphorIcons() {
+  paths = (await import('./phosphor-icons.all')).PHOSPHOR_PATHS;
+}
 
-// 전체 아이콘 경로(약 1500개, 약 550KB)는 처음 그릴 때, 검색 태그(약 110KB)는 아이콘 피커를 열 때 모듈을 평가한다
-let paths: Paths | undefined;
-let tags: Record<string, string> | undefined;
-function allPaths(): Paths {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- import는 앱 시작 때 평가돼서 require로 미룬다
-  return (paths ??= require('./phosphor-icons.all').PHOSPHOR_PATHS);
-}
-/** Phosphor 아이콘 이름 → 검색 태그(영문). 이름 목록도 이것으로 얻는다 */
-export function allPhosphorTags(): Record<string, string> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- 아이콘 피커에서만 필요해서 require로 미룬다
-  return (tags ??= require('./phosphor-tags').PHOSPHOR_TAGS);
-}
+/** 아이콘 이름 → 검색 태그(영문). 아이콘 고르기 시트를 열 때만 받는다 */
+export const loadPhosphorTags = async () => (await import('./phosphor-tags')).PHOSPHOR_TAGS;
 
 /** 없는 이름이면 그리는 기본 아이콘 */
 const PHOSPHOR_FALLBACK = 'sparkle';
 
-/** Phosphor Icons fill 두께(256 격자). 습관 아이콘에 쓴다. 색은 부모가 넘긴다 */
-export const PhosphorIcon = memo(function PhosphorIcon({ name, size = 16, color }: { name: string; size?: number; color: string }) {
-  const all = allPaths();
-  const d = all[name] ?? all[PHOSPHOR_FALLBACK];
+/** Phosphor Icons fill 두께(256 격자). 습관 아이콘에 쓴다. 색은 글자색을 따른다 */
+export const PhosphorIcon = memo(function PhosphorIcon({ name, size = 16 }: { name: string; size?: number }) {
+  const d = paths[name] ?? paths[PHOSPHOR_FALLBACK] ?? [];
   return (
-    <Svg width={size} height={size} viewBox="0 0 256 256" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden>
       {(typeof d === 'string' ? [d] : d).map((p, i) => (
-        <Path key={i} d={p} fill={color} />
+        <path key={i} d={p} />
       ))}
-    </Svg>
+    </svg>
   );
 });

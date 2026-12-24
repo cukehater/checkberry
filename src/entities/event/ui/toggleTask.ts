@@ -1,12 +1,11 @@
-import * as Haptics from 'expo-haptics';
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 import { type DateStr, eulReul, formatKo } from '@/shared/lib';
-import { confirm, showUndo } from '@/shared/ui';
+import { confirm, haptic, showUndo } from '@/shared/ui';
 import { type EventRow, moveDates, restoreEvent, softDeleteEvent, toggleEvent } from '../model/repo';
 
 /** 할 일 완료 토글. 반복 할 일은 다음 날짜로 넘기고 되돌리기를 띄운다 */
 export async function toggleTask(db: SQLiteDatabase, ev: EventRow, today: DateStr) {
-  Haptics.selectionAsync();
+  haptic.select();
   const next = await toggleEvent(db, ev, today);
   if (next && ev.start_date) {
     const prev = ev.start_date;

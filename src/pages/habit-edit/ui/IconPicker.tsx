@@ -1,11 +1,8 @@
-import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { setSetting, useQuery } from '@/shared/db';
-import { cn } from '@/shared/lib';
+import { use, useDeferredValue, useMemo, useState } from 'react';
 import { habitIconName, ICON_PREFIX } from '@/entities/habit';
-import { allPhosphorTags, IconButton, PhosphorIcon, SearchField, Text, useCardStyle, useColor } from '@/shared/ui';
+import { useRecent } from '@/shared/db';
+import { cn } from '@/shared/lib';
+import { IconButton, loadPhosphorTags, Modal, PhosphorIcon, SearchField } from '@/shared/ui';
 
 // 검색어가 없을 때 맨 앞에 두는 습관 아이콘. 그 뒤로 나머지 전체가 이어진다
 const SUGGESTED = [
@@ -134,38 +131,18 @@ const KO_ALIASES: Record<string, string[]> = {
   체크: ['check'],
 };
 
-const COLUMNS = 6;
-const RECENT_MAX = 8;
+// 검색 태그(약 100KB)는 시트를 처음 열 때 받는다
+let tagsLoading: ReturnType<typeof loadPhosphorTags> | undefined;
 
 /** 습관 아이콘 고르기 시트(Phosphor 약 1500개). 검색(영문 이름·태그 + 한국어 별칭), 최근 사용 8개, 6열 격자. 저장 형식은 `ph:<이름>` */
-export function IconPicker({
-  visible,
-  value,
-  onPick,
-  onClose,
-}: {
-  visible: boolean;
-  value: string;
-  onPick: (iconKey: string) => void;
-  onClose: () => void;
-}) {
-  const db = useSQLiteContext();
+export function IconPicker({ value, onPick, onClose }: { value: string; onPick: (iconKey: string) => void; onClose: () => void }) {
+  const tags = use((tagsLoading ??= loadPhosphorTags()));
   const [query, setQuery] = useState('');
-  const recentRow = useQuery<{ value: string | null }>("SELECT value FROM settings WHERE key = 'recentIcons'");
-  // 전체 데이터는 시트를 처음 열 때 읽는다
-  const tags = useMemo(() => (visible ? allPhosphorTags() : {}), [visible]);
-  const names = useMemo(() => Object.keys(tags), [tags]);
-  const recent = useMemo(() => {
-    try {
-      const list: unknown = JSON.parse(recentRow[0]?.value ?? '[]');
-      return Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string').slice(0, RECENT_MAX) : [];
-    } catch {
-      return [];
-    }
-  }, [recentRow]);
+  const [recent, addRecent] = useRecent('recentIcons');
 
-  const q = query.trim().toLowerCase();
+  const q = useDeferredValue(query.trim().toLowerCase());
   const shown = useMemo(() => {
+    const names = Object.keys(tags);
     // 검색 전에는 습관에 어울리는 아이콘을 앞에 두고 나머지를 이어 보인다(이름순이면 화살표·도형 수십 개가 앞에 온다)
     if (!q) return [...SUGGESTED.filter((n) => n in tags), ...names.filter((n) => !SUGGESTED.includes(n))];
     const parts = [q, ...Object.entries(KO_ALIASES).flatMap(([ko, en]) => (ko.includes(q) || q.includes(ko) ? en : []))];
@@ -173,71 +150,62 @@ export function IconPicker({
     const byName = names.filter((n) => parts.some((p) => n.includes(p)));
     const byTag = names.filter((n) => !byName.includes(n) && parts.some((p) => tags[n].includes(p)));
     return [...byName, ...byTag];
-  }, [names, tags, q]);
+  }, [tags, q]);
 
   const pick = (name: string) => {
     onPick(ICON_PREFIX + name);
-    setSetting(db, 'recentIcons', JSON.stringify([name, ...recent.filter((n) => n !== name)].slice(0, RECENT_MAX)));
-    setQuery('');
+    addRecent(name);
     onClose();
   };
   const selected = habitIconName(value);
+  const grid = (names: string[]) => (
+    <div className="grid grid-cols-6">
+      {names.map((n) => (
+        <IconCell key={n} name={n} on={n === selected} onClick={() => pick(n)} />
+      ))}
+    </div>
+  );
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View className="flex-1 bg-background">
-        <View className="flex-row items-center justify-between pt-3 pr-2 pl-5">
-          <Text className="text-[17px] font-semibold">아이콘 고르기</Text>
-          <IconButton name="close" size={14} onPress={onClose} accessibilityLabel="닫기" />
-        </View>
-        <View className="px-4 pt-2 pb-3">
-          <SearchField value={query} onChangeText={setQuery} placeholder="찾기 (예: 운동, workout)" accessibilityLabel="아이콘 찾기" />
-        </View>
-        <FlatList
-          data={shown}
-          keyExtractor={(n) => n}
-          numColumns={COLUMNS}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          // 검색 중 키보드 높이만큼 아래 여백이 생겨 결과 마지막 줄까지 올려 볼 수 있다
-          renderScrollComponent={(props) => <KeyboardAwareScrollView {...props} />}
-          contentContainerClassName="px-3 pb-10"
-          ListHeaderComponent={
-            !q && recent.length > 0 ? (
-              <View className="pb-2">
-                <Text className="px-1 pb-1 text-[14px] leading-5 font-medium">최근 사용</Text>
-                <View className="flex-row flex-wrap">
-                  {recent.map((n) => (
-                    <IconCell key={n} name={n} on={n === selected} onPress={() => pick(n)} />
-                  ))}
-                </View>
-                <Text className="px-1 pt-3 pb-1 text-[14px] leading-5 font-medium">전체</Text>
-              </View>
-            ) : undefined
-          }
-          ListEmptyComponent={<Text className="py-10 text-center text-[15px] text-muted">찾는 아이콘이 없어요.</Text>}
-          renderItem={({ item }) => <IconCell name={item} on={item === selected} onPress={() => pick(item)} />}
-        />
-      </View>
+    <Modal label="아이콘 고르기" sheet onClose={onClose} className="flex h-[calc(100%-var(--safe-top)-12px)] flex-col bg-sheet">
+      <div className="flex shrink-0 items-center justify-between pt-3 pr-4 pl-5">
+        <h2 className="text-lg font-semibold">아이콘 고르기</h2>
+        <IconButton name="close" size={16} onClick={onClose} label="닫기" className="-mr-0.5" />
+      </div>
+      <div className="shrink-0 px-4 pt-2 pb-3">
+        <SearchField value={query} onValueChange={setQuery} placeholder="찾기 (예: 운동, workout)" aria-label="아이콘 찾기" />
+      </div>
+      {/* 검색 중 키보드 높이만큼 아래를 비워 결과 마지막 줄까지 올려 볼 수 있다 */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(var(--keyboard)+40px)]">
+        {!q && recent.length > 0 && (
+          <div className="pb-2">
+            <h3 className="px-2 pb-1 text-sm font-semibold">최근 사용</h3>
+            {grid(recent)}
+            <h3 className="px-2 pt-3 text-sm font-semibold">전체</h3>
+          </div>
+        )}
+        {shown.length ? grid(shown) : <p className="py-10 text-center text-sm text-muted">찾는 아이콘이 없어요.</p>}
+      </div>
     </Modal>
   );
 }
 
-function IconCell({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
-  const c = useColor();
-  const card = useCardStyle();
+function IconCell({ name, on, onClick }: { name: string; on: boolean; onClick: () => void }) {
   return (
-    <View className="w-1/6 p-1">
-      <Pressable
-        onPress={onPress}
-        className={cn('aspect-square items-center justify-center rounded-2xl active:opacity-70', on ? 'bg-accent' : 'bg-card')}
-        style={on ? undefined : card}
-        accessibilityRole="button"
-        aria-selected={on}
-        accessibilityLabel={`${name} 아이콘`}
+    // 화면 밖 칸은 그리지 않는다
+    <div className="aspect-square p-1 [content-visibility:auto]">
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          'flex h-full w-full items-center justify-center rounded-2xl active:opacity-70',
+          on ? 'bg-accent text-white' : 'bg-card shadow-card',
+        )}
+        aria-pressed={on}
+        aria-label={`${name} 아이콘`}
       >
-        <PhosphorIcon name={name} size={22} color={on ? c.onAccent : c.text} />
-      </Pressable>
-    </View>
+        <PhosphorIcon name={name} size={22} />
+      </button>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 
 /**
  * 습관 아이콘 값(`habits.icon_key`). 지금은 `ph:<Phosphor 이름>` 하나다.

@@ -1,9 +1,6 @@
-import { router, useScrollToTop } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { type ComponentRef, type Ref, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
+import { AnimatePresence, motion } from 'motion/react';
+import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   byManualOrder,
   deleteGroup,
@@ -18,7 +15,7 @@ import {
   toggleTask,
   useHighlight,
 } from '@/entities/event';
-import { useQuery } from '@/shared/db';
+import { useDb, useQuery } from '@/shared/db';
 import { reorderIds, useToday } from '@/shared/lib';
 import {
   confirm,
@@ -33,11 +30,7 @@ import {
   Segmented,
   showMenu,
   showUndo,
-  Text,
-  useColor,
-  useTabBarInset,
-  useChromeScroll,
-  useTabHeaderHeight,
+  TabScroll,
 } from '@/shared/ui';
 import { GroupCard } from './GroupCard';
 import { RenameGroupDialog } from './RenameGroupDialog';
@@ -53,30 +46,20 @@ const FILTERS: (readonly [TaskFilter, string])[] = [
 // 완료 탭은 최근에 끝낸 순서
 const byCompletedDesc = (a: EventRow, b: EventRow) => (b.completed_at ?? '').localeCompare(a.completed_at ?? '');
 
-// 묶음 카드가 생기고 빠질 때(필터, 그룹 삭제) 흐려진다. 화면을 처음 열 때는 바로 그린다
-const SECTION_ENTER = FadeIn.duration(duration.color).reduceMotion(ReduceMotion.System);
-const SECTION_EXIT = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
-
 // S03 할 일
 export function TasksPage() {
-  const db = useSQLiteContext();
-  const c = useColor();
-  const tabBarInset = useTabBarInset();
-  const headerHeight = useTabHeaderHeight();
-  const chromeScroll = useChromeScroll();
+  const db = useDb();
+  const navigate = useNavigate();
   const today = useToday();
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState('');
   const [renaming, setRenaming] = useState<Group | null>(null);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  // 지금 보고 있는 탭을 다시 누르면 맨 위로(검색어·필터는 그대로 둔다)
-  useScrollToTop(scrollRef);
-  // 순서 변경 모드: 그룹마다 행에 위·아래 화살표가 나온다. 완료 필터는 끝낸 순서라 옮기지 않는다
-  const [reorderOn, setReorderOn] = useState(false);
-  const reordering = reorderOn && filter !== 'done';
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // 순서 변경 모드인 그룹(한 번에 하나). 그 그룹 행에만 위·아래 화살표가 나온다. 완료 필터는 끝낸 순서라 옮기지 않는다
+  const [reorderId, setReorderId] = useState<string | null>(null);
   // FR-01: 방금 저장한 할 일이 보이도록 필터·검색을 풀어 둔다(렌더 중 상태 조정). 접어 둔 그룹은 접힌 채로 둔다
-  const highlight = useHighlight();
+  const highlight = useHighlight('/tasks');
   const [seen, setSeen] = useState<string | undefined>();
   if (highlight && highlight !== seen) {
     setSeen(highlight);
@@ -125,7 +108,7 @@ export function TasksPage() {
 
   // 그룹 머리 길게 누르기: 목록형 메뉴(이름 바꾸기·그룹 삭제). 삭제는 확인을 한 번 더 받고, 할 일은 그룹 없음으로 옮겨 남긴다
   const manageGroup = (g: Group, count: number) => {
-    haptic.lift();
+    haptic.medium();
     showMenu({
       title: `${g.name} 그룹`,
       subtitle: `할 일 ${count}개`,
@@ -143,82 +126,79 @@ export function TasksPage() {
       destructive: true,
     });
     if (!ok) return;
-    haptic.destructive();
+    haptic.warning();
     const { restore } = await deleteGroup(db, g.id);
     showUndo('그룹을 삭제했어요', restore);
   };
 
   return (
-    <View className="flex-1">
-      {/* 키보드가 열려도 검색 결과 끝까지 올려 볼 수 있다. KeyboardAwareScrollView는 className 대상이 아니라 style로 지정한다 */}
-      <KeyboardAwareScrollView
-        ref={scrollRef as Ref<KeyboardAwareScrollViewRef>}
-        {...chromeScroll}
-        style={{ flex: 1, backgroundColor: c.bg }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: headerHeight, paddingBottom: tabBarInset }}
-        bottomOffset={16}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <View className="px-1">
-          <LargeTitle
-            title="할 일"
-            accessory={
-              // 옮길 것이 둘 이상인 그룹이 있을 때만. 모드를 켠 채 줄어들어도 끝낼 수 있게 남겨 둔다
-              filter !== 'done' &&
-              (reordering || sections.some((sec) => sec.items.length > 1)) && (
-                <ReorderButton on={reordering} onPress={() => setReorderOn(!reordering)} />
-              )
-            }
-            chips={
-              remaining > 0 && (
-                <>
-                  <Lozenge size="lg" label={`남은 할 일 ${remaining}개`} />
-                  {overdueCount > 0 && <Lozenge size="lg" tone="danger" label={`지연 ${overdueCount}`} />}
-                </>
-              )
-            }
-          />
-        </View>
+    <>
+      <TabScroll path="/tasks" ref={scrollRef}>
+        <LargeTitle
+          title="할 일"
+          chips={
+            remaining > 0 && (
+              <>
+                <Lozenge size="lg" label={`남은 할 일 ${remaining}개`} />
+                {overdueCount > 0 && <Lozenge size="lg" tone="danger" label={`지연 ${overdueCount}`} />}
+              </>
+            )
+          }
+        />
         {allEvents.length === 0 ? (
           // 할 일이 하나도 없으면 검색·필터를 숨기고 빈 상태 카드만
           <EmptyState
             art="tasks"
             title="할 일이 없어요"
             body={'할 일을 추가하면 그룹별로 모아\n오늘 해야 할 것부터 보여 줘요.'}
-            action={{ label: '할 일 추가', tone: 'task', onPress: () => router.push('/event') }}
+            action={{ label: '할 일 추가', tone: 'task', onClick: () => navigate('/event') }}
           />
         ) : (
-          <>
-            <SearchField value={query} onChangeText={setQuery} placeholder="검색" accessibilityLabel="할 일 검색" />
-            <View className="mt-3">
-              <Segmented options={FILTERS} value={filter} onChange={setFilter} />
-            </View>
-          </>
+          <div className="flex flex-col gap-3">
+            <SearchField value={query} onValueChange={setQuery} placeholder="검색" aria-label="할 일 검색" />
+            <Segmented options={FILTERS} value={filter} onChange={setFilter} label="할 일 필터" />
+          </div>
         )}
 
         {allEvents.length > 0 && sections.length === 0 && (
-          <View className="items-center gap-2.5 px-6 py-10">
-            <View className="h-14 w-14 items-center justify-center rounded-full bg-default">
-              <Icon name={q ? 'search' : 'tasks'} size={24} tint={c.sub} />
-            </View>
-            <Text className="text-center text-[17px] leading-6 font-semibold">
+          <div className="flex flex-col items-center gap-3 px-6 py-10">
+            <span className="flex size-14 items-center justify-center rounded-full bg-default text-muted">
+              <Icon name={q ? 'search' : 'tasks'} size={24} />
+            </span>
+            <p className="text-center text-lg font-semibold">
               {q ? '검색 결과가 없어요.' : filter === 'done' ? '아직 완료한 할 일이 없어요.' : '이 조건의 할 일이 없어요.'}
-            </Text>
-          </View>
+            </p>
+          </div>
         )}
-        <LayoutAnimationConfig skipEntering>
+        {/* 묶음 카드가 생기고 빠질 때(필터, 그룹 삭제) 흐려진다. 화면을 처음 열 때는 바로 그린다 */}
+        <AnimatePresence initial={false} mode="popLayout">
           {sections.map((sec) => {
             const open = !closed[sec.id];
             const group = groups.find((g) => g.id === sec.id);
+            const reordering = reorderId === sec.id && filter !== 'done';
             return (
-              <Animated.View key={sec.id} className="mt-3" entering={SECTION_ENTER} exiting={SECTION_EXIT}>
+              <motion.div
+                key={sec.id}
+                className="mt-3"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: duration.color }}
+              >
                 <GroupCard
                   title={sec.name}
                   count={sec.items.length}
                   open={open}
                   onToggle={() => setClosed({ ...closed, [sec.id]: open })}
                   onLongPress={group && (() => manageGroup(group, sec.items.length))}
+                  action={
+                    // 펼친 그룹에 옮길 것이 둘 이상일 때만. 모드를 켠 채 줄어들어도 끝낼 수 있게 남겨 둔다
+                    open &&
+                    filter !== 'done' &&
+                    (reordering || sec.items.length > 1) && (
+                      <ReorderButton section={sec.name} on={reordering} onClick={() => setReorderId(reordering ? null : sec.id)} />
+                    )
+                  }
                 >
                   <TaskList
                     flat
@@ -226,7 +206,7 @@ export function TasksPage() {
                     tasks={sec.items}
                     today={today}
                     onToggle={(e) => toggleTask(db, e, today)}
-                    onOpen={(e) => router.push({ pathname: '/event', params: { id: e.id } })}
+                    onOpen={(e) => navigate(`/event?id=${e.id}`)}
                     // 접힌 그룹 안의 할 일로는 스크롤하지 않는다
                     highlight={open ? highlight : undefined}
                     scrollRef={scrollRef}
@@ -234,11 +214,11 @@ export function TasksPage() {
                     onReorder={filter === 'done' ? undefined : (from, to) => reorderIn(group?.id ?? null, sec.items, from, to)}
                   />
                 </GroupCard>
-              </Animated.View>
+              </motion.div>
             );
           })}
-        </LayoutAnimationConfig>
-      </KeyboardAwareScrollView>
+        </AnimatePresence>
+      </TabScroll>
       {renaming && (
         <RenameGroupDialog
           name={renaming.name}
@@ -249,6 +229,6 @@ export function TasksPage() {
           }}
         />
       )}
-    </View>
+    </>
   );
 }

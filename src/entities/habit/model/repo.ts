@@ -1,5 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { nowIso, uuidv7 } from '@/shared/db';
+import { nowIso, uuidv7, type SQLiteDatabase } from '@/shared/db';
 import type { DateStr } from '@/shared/lib';
 
 export type Habit = {

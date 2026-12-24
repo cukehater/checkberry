@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 import { toggleHabitLog } from '../repo';
 
 // 실제 테이블 대신 (habit_id, log_date) 유일 제약만 흉내 내는 가짜 DB. 쿼리마다 한 틱 쉬어 연타 시 호출이 섞이게 한다

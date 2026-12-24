@@ -1,6 +1,5 @@
-import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { AnimatePresence } from 'motion/react';
+import { Suspense, useEffect, useState } from 'react';
 import {
   type Habit,
   HABIT_SQL,
@@ -22,7 +21,7 @@ import {
   nextStageCopy,
   streakUnit,
 } from '@/entities/habit';
-import { useQuery } from '@/shared/db';
+import { useDb, useQuery } from '@/shared/db';
 import { cn, fieldErrors, gwaWa, useFocusAfterTransition, useToday, WEEKDAY_KO } from '@/shared/lib';
 import {
   ActionButton,
@@ -35,12 +34,8 @@ import {
   PeriodNav,
   Section,
   Segmented,
-  SheetHeader,
   showToast,
   showUndo,
-  Text,
-  useCardStyle,
-  useColor,
   useSheetGuard,
 } from '@/shared/ui';
 import { habitSchema, MAX_MONTHLY } from '../model/schema';
@@ -58,9 +53,7 @@ const TIMES = (['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, `${n}회`
 
 // S06 습관 등록·편집(3-2-1). 완료 체크형, 주기는 매일·요일 지정·주 N회·월 N회
 export function HabitEditPage({ id }: { id?: string }) {
-  const db = useSQLiteContext();
-  const c = useColor();
-  const card = useCardStyle();
+  const db = useDb();
   const today = useToday();
   const nameRef = useFocusAfterTransition(!id);
   const [habit, setHabit] = useState<Habit | null>(null);
@@ -183,104 +176,104 @@ export function HabitEditPage({ id }: { id?: string }) {
   };
 
   return (
-    <FormScreen header={<SheetHeader title={id ? '습관 편집' : '습관 추가'} onSave={save} />}>
+    <FormScreen title={id ? '습관 편집' : '습관 추가'} onSave={save}>
       {stats ? (
         // 편집: 습관 이름 줄 + 통계 세 칸 + 지금 연속 기록 단계 카드
-        <ListGroup className="gap-3 py-4">
-          <View className="flex-row items-center gap-2.5" accessibilityLabel="미리보기">
+        <ListGroup className="flex flex-col gap-3 py-4">
+          <div className="flex items-center gap-3">
             <HabitChip iconKey={icon} size={32} />
-            <Text className={cn('flex-1 text-[17px] leading-6 font-semibold', !trimmed && 'text-muted')} numberOfLines={1}>
-              {trimmed || '습관 이름'}
-            </Text>
-          </View>
-          <View className="flex-row">
+            <h2 className={cn('min-w-0 flex-1 truncate text-lg font-semibold', !trimmed && 'text-muted')}>{trimmed || '습관 이름'}</h2>
+          </div>
+          <dl className="flex">
             {stats.cells.map(([label, value]) => (
-              <View key={label} className="flex-1 items-center gap-0.5 px-1">
-                <Text className="text-[22px] leading-7 font-bold tracking-[-0.4px] tabular-nums">{value}</Text>
-                <Text className="text-[13px] leading-[18px] text-muted">{label}</Text>
-              </View>
+              <div key={label} className="flex flex-1 flex-col-reverse items-center px-1">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className="text-xl font-bold tabular-nums">{value}</dd>
+              </div>
             ))}
-          </View>
-          <View className="flex-row items-center gap-3 rounded-2xl bg-surface-secondary px-3 py-2.5">
+          </dl>
+          <div className="flex items-center gap-3 rounded-2xl bg-surface-secondary p-3">
             <StreakArt count={Math.max(stats.current, 1)} unit={stats.unit} size={48} loop />
-            <View className="flex-1">
-              <Text className="text-[15px] leading-5 font-semibold">{STAGE_NAME[streakStage(stats.current, stats.unit)]} 단계</Text>
-              <Text className="mt-0.5 text-[13px] leading-[18px] text-muted">{nextStageCopy(stats.current, stats.unit)}</Text>
-            </View>
-          </View>
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold">{STAGE_NAME[streakStage(stats.current, stats.unit)]} 단계</p>
+              <p className="text-sm text-muted">{nextStageCopy(stats.current, stats.unit)}</p>
+            </div>
+          </div>
         </ListGroup>
       ) : (
         // 추가: 오늘 탭에 놓일 실제 타일 모양 그대로(키보드가 올라와도 아래 필드가 보이게 작게)
-        // 화면 읽기 프로그램에는 체크 상자가 아니라 미리보기 한 덩어리로 읽힌다
-        <View accessible accessibilityLabel={`미리보기, ${trimmed || '습관 이름'}. 오늘 탭에 이렇게 보여요`}>
-          <ListGroup className="px-3 py-3">
-            <HabitTile
-              name={trimmed || '습관 이름'}
-              iconKey={icon}
-              state="todo"
-              accessory={<Text className="text-[12px] text-muted">오늘 탭에 이렇게 보여요</Text>}
-            />
-          </ListGroup>
-        </View>
+        <ListGroup className="py-4">
+          <HabitTile
+            name={trimmed || '습관 이름'}
+            iconKey={icon}
+            state="todo"
+            accessory={<span className="shrink-0 text-xs text-muted">오늘 탭에 이렇게 보여요</span>}
+          />
+        </ListGroup>
       )}
 
       <Section title="이름">
         <Input
           value={name}
-          onChangeText={setName}
+          onValueChange={setName}
           maxLength={40}
           placeholder="예: 책 20쪽 읽기"
           ref={nameRef}
-          accessibilityLabel="습관 이름"
+          enterKeyHint="done"
+          aria-label="습관 이름"
           invalid={!!shown.name}
           shakeKey={attempts}
         />
         <FieldError message={shown.name} />
       </Section>
 
-      <Pressable
-        onPress={() => setPicking(true)}
-        className="h-14 flex-row items-center gap-3 rounded-[20px] bg-card px-4 active:opacity-70"
-        style={card}
-        accessibilityRole="button"
-        accessibilityLabel="아이콘 고르기"
+      <button
+        type="button"
+        onClick={() => setPicking(true)}
+        className="flex h-14 items-center gap-3 rounded-3xl bg-card px-4 text-left shadow-card active:opacity-70"
       >
         <HabitChip iconKey={icon} size={32} />
-        <Text className="flex-1 text-[16px] font-medium">아이콘 고르기</Text>
-        <Icon name="chevron-right" size={14} tint={c.sub} />
-      </Pressable>
-      <IconPicker visible={picking} value={icon} onPick={setIcon} onClose={() => setPicking(false)} />
+        <span className="flex-1 text-base font-medium">아이콘 고르기</span>
+        <Icon name="chevron-right" size={16} className="text-muted" />
+      </button>
+      <Suspense>
+        <AnimatePresence>{picking && <IconPicker value={icon} onPick={setIcon} onClose={() => setPicking(false)} />}</AnimatePresence>
+      </Suspense>
 
       <Section title="주기">
-        <Segmented options={FREQUENCIES} value={frequency} onChange={setFrequency} />
+        <Segmented label="주기" options={FREQUENCIES} value={frequency} onChange={setFrequency} />
       </Section>
 
       {frequency === 'weekdays' && (
         <Section title="요일">
-          <View className="flex-row gap-1.5">
+          <div className="flex gap-1.5">
             {WEEKDAY_KO.map((w, i) => {
               const on = weekdays.includes(i);
               return (
-                <Pressable
+                <button
                   key={w}
-                  onPress={() => setWeekdays(on ? weekdays.filter((x) => x !== i) : [...weekdays, i])}
-                  // 그룹 칩과 같은 회색(sunken) 원, 고르면 베리
-                  className={cn('h-11 flex-1 items-center justify-center rounded-full active:opacity-70', on ? 'bg-accent' : 'bg-default')}
-                  accessibilityRole="checkbox"
+                  type="button"
+                  onClick={() => setWeekdays(on ? weekdays.filter((x) => x !== i) : [...weekdays, i])}
+                  // 그룹 칩과 같은 회색 원, 고르면 베리
+                  className={cn(
+                    'h-11 flex-1 rounded-full text-base font-semibold active:opacity-70',
+                    on ? 'bg-accent text-white' : 'bg-default',
+                  )}
+                  role="checkbox"
                   aria-checked={on}
-                  accessibilityLabel={`${w}요일`}
+                  aria-label={`${w}요일`}
                 >
-                  <Text className={cn('text-[15px] font-semibold', on && 'text-accent-foreground')}>{w}</Text>
-                </Pressable>
+                  {w}
+                </button>
               );
             })}
-          </View>
+          </div>
         </Section>
       )}
 
       {frequency === 'weekly' && (
         <Section title="주당 횟수">
-          <Segmented options={TIMES} value={String(weeklyTarget)} onChange={(n) => setWeeklyTarget(Number(n))} />
+          <Segmented label="주당 횟수" options={TIMES} value={String(weeklyTarget)} onChange={(n) => setWeeklyTarget(Number(n))} />
         </Section>
       )}
 
@@ -299,10 +292,10 @@ export function HabitEditPage({ id }: { id?: string }) {
       <DateCard label="시작일" value={startDate} onChange={setStartDate} />
 
       {habit && (
-        <View className="gap-2.5">
-          <ActionButton label={habit.archived_on ? '보관 해제' : '보관'} tone="plain" icon="archive" onPress={toggleArchive} />
-          <ActionButton label="습관 삭제" tone="danger" icon="trash" onPress={remove} />
-        </View>
+        <div className="flex flex-col gap-2">
+          <ActionButton label={habit.archived_on ? '보관 해제' : '보관'} tone="plain" icon="archive" onClick={toggleArchive} />
+          <ActionButton label="습관 삭제" tone="danger" icon="trash" onClick={remove} />
+        </div>
       )}
     </FormScreen>
   );

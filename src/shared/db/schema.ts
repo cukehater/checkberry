@@ -1,7 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { snapshot } from './snapshot';
-
-export const DB_NAME = 'justdoit.db';
+import type { SQLiteDatabase } from './client';
 
 // 5-2 데이터 모델. 날짜는 TEXT 'YYYY-MM-DD', 시각은 UTC ISO 8601, 불리언은 0/1.
 // 스키마를 바꿀 때는 기존 항목을 고치지 말고 배열 끝에 추가한다. 인덱스+1 = PRAGMA user_version
@@ -97,13 +94,12 @@ const MIGRATIONS = [
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
-/** SQLiteProvider onInit. 마이그레이션마다 트랜잭션이라 실패하면 그 단계는 롤백된다 */
+/** 앱을 열 때 한 번 돌린다. 마이그레이션마다 트랜잭션이라 실패하면 그 단계는 롤백된다 */
 export async function migrate(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
   if (current > SCHEMA_VERSION) throw new Error('앱보다 최신 버전에서 만든 데이터예요. 앱을 업데이트해 주세요.');
-  if (current > 0 && current < SCHEMA_VERSION) await snapshot(db, `migrate-v${current}`);
   for (let v = current; v < SCHEMA_VERSION; v++) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(MIGRATIONS[v]);

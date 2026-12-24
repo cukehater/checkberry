@@ -1,5 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { nowIso, SCHEMA_VERSION, snapshot, transaction } from '@/shared/db';
+import { nowIso, SCHEMA_VERSION, type SQLiteDatabase } from '@/shared/db';
 
 // 5-2-1 백업 JSON. 부모 테이블이 먼저 오도록 순서를 지킨다(복원 시 FK)
 const TABLES = ['settings', 'task_groups', 'habits', 'habit_logs', 'events'] as const;
@@ -41,10 +40,10 @@ export function parseBackup(text: string): Backup {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('백업 파일을 읽지 못했어요. checkberry에서 내보낸 JSON 파일인지 확인해 주세요.');
+    throw new Error('백업 파일을 읽지 못했어요. Checkberry에서 내보낸 JSON 파일인지 확인해 주세요.');
   }
   if (data?.format !== 'justdoit-backup' || typeof data.schemaVersion !== 'number' || !isRow(data.tables)) {
-    throw new Error('checkberry에서 만든 백업 파일이 아니에요.');
+    throw new Error('Checkberry에서 만든 백업 파일이 아니에요.');
   }
   if (data.schemaVersion > SCHEMA_VERSION) throw new Error('더 새 버전의 앱에서 만든 백업이에요. 앱을 업데이트한 뒤 다시 복원해 주세요.');
   // shortcut: schemaVersion이 낮은 백업 변환 함수는 스키마 v2가 생길 때 여기에 추가
@@ -62,15 +61,14 @@ export const backupCounts = (b: Backup) => ({
   tasks: b.tables.events.length,
 });
 
-/** B-03: 현재 DB를 스냅샷으로 남기고 하나의 트랜잭션으로 통째로 교체 */
+/** B-03: 하나의 트랜잭션으로 통째로 교체. 실패하면 지금 데이터가 그대로 남는다 */
 export async function restoreBackup(db: SQLiteDatabase, backup: Backup) {
-  await snapshot(db, 'restore');
   const columns: Record<string, Set<string>> = {};
   for (const t of TABLES) {
     const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${t})`);
     columns[t] = new Set(info.map((c) => c.name));
   }
-  await transaction(db, async () => {
+  await db.withTransactionAsync(async () => {
     for (const t of [...TABLES].reverse()) await db.runAsync(`DELETE FROM ${t}`);
     for (const t of TABLES) {
       for (const row of backup.tables[t]) {

@@ -1,65 +1,86 @@
-import * as Haptics from 'expo-haptics';
-import { Easing } from 'react-native-reanimated';
+import { animate, type MotionValue, type ValueAnimationTransition } from 'motion/react';
 
-/** 움직임 시간(ms). 디자인 캔버스의 "인터랙션과 모션" 보드와 같은 값. */
+/** 스크립트로 움직이는 곳의 시간(초, motion 라이브러리 단위). CSS 움직임은 클래스의 duration-*를 쓴다 */
 export const duration = {
-  press: 140, // 누름
-  color: 200, // 색 바뀜
-  check: 280, // 체크 그리기, 원 채움
-  strike: 320, // 취소선
-  sheet: 260, // 시트, 다이얼로그
-  collapse: 220, // 묶음 접기
-  move: 300, // 완료한 할 일 이동
-  enter: 360, // 새 행 내려앉기
-  ring: 600, // 진행 링
-  burst: 900, // 모두 완료 베리 퍼짐
-  settle: 900, // 체크 뒤 제자리에 머무는 시간
-  undo: 5000, // 실행취소 토스트 유지
+  press: 0.14, // 토스트 치우기
+  color: 0.2, // 흐려졌다 나타남
+  collapse: 0.22, // 숫자 굴리기, 헤더·탭 바 붙기
+  panel: 0.25, // 시트, 캘린더 날짜 패널
+  move: 0.3, // 순서가 바뀐 행의 자리 이동
 } as const;
 
-/** 곡선 */
+/** 곡선. global.css의 --ease-*와 같은 값 */
 export const easing = {
-  standard: Easing.bezier(0.2, 0.8, 0.2, 1),
-  pop: Easing.bezier(0.2, 0.9, 0.3, 1.3),
-  exit: Easing.bezier(0.4, 0, 1, 1),
-  draw: Easing.bezier(0.3, 0.7, 0.3, 1),
-  burst: Easing.bezier(0.15, 0.7, 0.3, 1),
+  standard: [0.2, 0.8, 0.2, 1],
+  exit: [0.4, 0, 1, 1],
 } as const;
 
-/** withSpring 설정 */
-export const spring = {
-  /** 시트, 스와이프 복귀 */
-  gentle: { damping: 16, stiffness: 220 },
-  /** 체크 원, 숫자 튐 */
-  pop: { damping: 10, stiffness: 320 },
-} as const;
+/** 살짝 넘쳤다가 붙는 움직임(토스트, 놓은 달력 되돌리기) */
+export const spring = { type: 'spring', damping: 16, stiffness: 220 } as const;
 
-/** 누름 배율 */
-export const PRESS_SCALE = 0.96;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** 햅틱. 실패해도 앱 흐름에 영향이 없도록 Promise 는 버린다. */
+/** 요소를 한 번 움직인다(튀기, 흔들기). 끝나면 원래대로 돌아간다. 동작 줄이기면 아무것도 하지 않는다 */
+export function play(el: Element | null, keyframes: Keyframe[], ms: number) {
+  if (el && !reduced()) el.animate(keyframes, { duration: ms, easing: 'ease-out' });
+}
+
+/** motion 값을 움직인다. 동작 줄이기면 바로 그 값이 된다 */
+export const glide = (value: MotionValue<number>, to: number, options: ValueAnimationTransition<number>) =>
+  animate(value, to, reduced() ? { duration: 0, onComplete: options.onComplete } : options);
+
+/** 눌렸다가 튀어 돌아온다 */
+export const popFrames = (low: number, high: number): Keyframe[] => [
+  { transform: 'scale(1)' },
+  { transform: `scale(${low})`, offset: 0.18 },
+  { transform: `scale(${high})`, offset: 0.48 },
+  { transform: 'scale(0.98)', offset: 0.75 },
+  { transform: 'scale(1)' },
+];
+
+/**
+ * iOS Safari에는 navigator.vibrate가 없다. 스위치 모양 체크 상자를 누르면 기기가 진동하는 것을 이용해 숨긴 스위치를 누른다
+ * (https://github.com/tijnjh/ios-haptics)
+ */
+function tapSwitch() {
+  const label = document.createElement('label');
+  label.ariaHidden = 'true';
+  label.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  label.append(input);
+  document.head.append(label);
+  label.click();
+  label.remove();
+}
+
+/** pattern은 안드로이드 진동(ms: 울림, 쉼, 울림 …), pulses는 iOS에서 120ms 간격으로 누르는 횟수 */
+function buzz(pattern: number[], pulses = 1) {
+  if ('vibrate' in navigator) {
+    navigator.vibrate(pattern);
+    return;
+  }
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  tapSwitch();
+  for (let i = 1; i < pulses; i++) setTimeout(tapSwitch, i * 120);
+}
+
+/** 햅틱 */
 export const haptic = {
-  /** 습관, 할 일 체크 */
-  check: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-  /** 오늘 할 것을 모두 끝낸 순간 */
-  allDone: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-  /** 스와이프 임계를 넘는 순간 */
-  threshold: () => void Haptics.selectionAsync(),
-  /** 길게 눌러 그룹 메뉴를 열 때 */
-  lift: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
-  /** 삭제 확정 */
-  destructive: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-  /** 습관 체크(눌러 채울 때) */
-  checkStrong: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
-  /** 체크 해제 */
-  uncheck: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-  /** 체크로 오늘 항목이 100%가 된 순간. 묵직한 탁 뒤 80ms에 성공 알림 */
-  allDoneStrong: () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), 80);
-  },
+  /** 고르기, 순서 한 칸 옮기기, 할 일 체크 */
+  select: () => buzz([50]),
+  /** 바로 추가, 체크 해제 */
+  light: () => buzz([40]),
+  /** 습관 체크, 스와이프 기준선, 길게 눌러 메뉴를 열 때 */
+  medium: () => buzz([50]),
   /** 연속 기록 이정표 */
-  milestone: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-  /** 입력 오류 흔들림 */
-  warning: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+  success: () => buzz([40, 100, 40], 2),
+  /** 삭제 확정, 입력 오류 흔들림 */
+  warning: () => buzz([50, 100, 50], 2),
+  /** 체크로 오늘 항목이 100%가 된 순간. 묵직한 탁 뒤 80ms에 성공 알림 */
+  allDone: () => {
+    buzz([60]);
+    setTimeout(haptic.success, 80);
+  },
 };

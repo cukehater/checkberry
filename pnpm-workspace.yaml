@@ -1,4 +1,0 @@
-patchedDependencies:
-  heroui-native@1.1.1: patches/heroui-native@1.1.1.patch
-  react-native-reanimated@4.7.1: patches/react-native-reanimated@4.7.1.patch
-  rn-emoji-keyboard@1.7.0: patches/rn-emoji-keyboard@1.7.0.patch

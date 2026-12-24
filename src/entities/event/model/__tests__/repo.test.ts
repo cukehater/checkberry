@@ -1,6 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { migrate } from '@/shared/db';
+import { migrate, type SQLiteDatabase } from '@/shared/db';
 import { type EventInput, type EventRow, moveDates, saveEvent, setOrder, toggleEvent } from '../repo';
 
 /** 실제 SQLite에 앱 마이그레이션을 모두 적용한 DB */

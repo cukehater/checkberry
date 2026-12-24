@@ -1,17 +1,6 @@
-import { router, useScrollToTop } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, type PressableProps, ScrollView, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { motion } from 'motion/react';
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   dailyRate,
   type Habit,
@@ -30,7 +19,7 @@ import {
   streakUnit,
   toggleHabitLog,
 } from '@/entities/habit';
-import { useQuery } from '@/shared/db';
+import { useDb, useQuery } from '@/shared/db';
 import {
   addDays,
   addMonths,
@@ -50,37 +39,25 @@ import {
   EmptyState,
   haptic,
   Icon,
-  a11yActionProps,
   LargeTitle,
   ListGroup,
   Lozenge,
-  MOVE_LAYOUT,
   MoveButtons,
   PeriodNav,
+  PillButton,
+  play,
+  popFrames,
   ReorderButton,
   RollingNumber,
-  sortActions,
-  spring,
-  Text,
-  useColor,
-  useTabBarInset,
-  useChromeScroll,
-  useTabHeaderHeight,
+  TabScroll,
 } from '@/shared/ui';
-
-const FILL = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 
 // S04 습관: 행 = 습관, 열 = 이번 주 일~토(H-06)
 export function HabitsPage() {
-  const db = useSQLiteContext();
-  const c = useColor();
+  const db = useDb();
+  const navigate = useNavigate();
   const today = useToday();
-  // 지금 보고 있는 탭을 다시 누르면 맨 위로
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  useScrollToTop(scrollRef);
-  const tabBarInset = useTabBarInset();
-  const headerHeight = useTabHeaderHeight();
-  const chromeScroll = useChromeScroll();
+  const scrollRef = useRef<HTMLDivElement>(null);
   // 순서 변경 모드: 습관마다 연속 기록 배지 자리에 위·아래 화살표가 나온다
   const [reordering, setReordering] = useState(false);
   const [start, setStart] = useState(weekStart(today));
@@ -90,8 +67,6 @@ export function HabitsPage() {
     setSeen(today);
     if (start === weekStart(seen)) setStart(weekStart(today));
   }
-  // 마지막으로 누른 칸(습관|날짜). 그 칸만 채움 연출을 한다
-  const [pressed, setPressed] = useState<string | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const allHabits = useQuery<Habit>(HABIT_SQL.allHabits);
   // 보관한 습관은 예정일이 없어도 남겨 둔다(편집 시트에서 보관 해제하는 길)
@@ -148,45 +123,30 @@ export function HabitsPage() {
   const prevRate = avgRate(days.map((d) => addDays(d, -7)));
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      {...chromeScroll}
-      className="flex-1 bg-background"
-      contentContainerClassName="gap-3 px-4"
-      contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: tabBarInset }}
-    >
+    <TabScroll path="/habits" ref={scrollRef} className="flex flex-col gap-3 *:shrink-0 *:first:mb-1">
       {/* 주 평균은 아래 요약 카드(WeekSummary)가 크게 보여 준다 */}
-      <View className="px-1">
-        <LargeTitle
-          title="습관"
-          chips={
-            activeCount > 0 && (
-              <>
-                <Lozenge size="lg" label={`${activeCount}개 진행 중`} />
-                {bestStreak > 0 && (
-                  // 최고 연속의 단계 그림(정지)을 칩 앞에
-                  <Lozenge size="lg" label={`최고 연속 ${bestStreak}일`} leading={<StreakArt count={bestStreak} unit="일" size={22} />} />
-                )}
-              </>
-            )
-          }
-          accessory={
-            <View className="flex-row gap-2">
-              {!thisWeek && allHabits.length > 0 && (
-                <Pressable
-                  onPress={() => setStart(weekStart(today))}
-                  hitSlop={4}
-                  className="h-9 justify-center rounded-full bg-default px-3.5 active:opacity-60"
-                  accessibilityRole="button"
-                >
-                  <Text className="text-[14px] font-semibold">이번 주</Text>
-                </Pressable>
+      <LargeTitle
+        title="습관"
+        chips={
+          activeCount > 0 && (
+            <>
+              <Lozenge size="lg" label={`${activeCount}개 진행 중`} />
+              {bestStreak > 0 && (
+                // 최고 연속의 단계 그림(정지)을 칩 앞에
+                <Lozenge size="lg" label={`최고 연속 ${bestStreak}일`} leading={<StreakArt count={bestStreak} unit="일" size={20} />} />
               )}
-              {(reordering || habits.length > 1) && <ReorderButton on={reordering} onPress={() => setReordering(!reordering)} />}
-            </View>
-          }
-        />
-      </View>
+            </>
+          )
+        }
+        accessory={
+          <div className="flex gap-2">
+            {!thisWeek && allHabits.length > 0 && <PillButton label="이번 주" onClick={() => setStart(weekStart(today))} />}
+            {(reordering || habits.length > 1) && (
+              <ReorderButton section="습관" on={reordering} onClick={() => setReordering(!reordering)} />
+            )}
+          </div>
+        }
+      />
 
       {allHabits.length === 0 ? (
         // 습관이 아예 없으면 기간 이동을 숨기고, 1단계 얼음으로 연속 기록 규칙을 미리 보여 준다
@@ -194,7 +154,7 @@ export function HabitsPage() {
           art="habits"
           title="아직 습관이 없어요"
           body={'습관을 만들어 이어 가면\n얼음이 녹고 불꽃이 커져요.'}
-          action={{ label: '습관 추가', tone: 'habit', onPress: () => router.push('/habits/new') }}
+          action={{ label: '습관 추가', tone: 'habit', onClick: () => navigate('/habits/new') }}
         />
       ) : (
         // 주차만 보인다. 날짜 범위는 화면 읽기 프로그램이 함께 읽는다
@@ -218,141 +178,127 @@ export function HabitsPage() {
       )}
 
       {allHabits.length > 0 && habits.length === 0 && (
-        <ListGroup className="items-center py-8">
-          <Text className="text-[15px] text-muted">이 주에는 예정된 습관이 없어요.</Text>
-        </ListGroup>
+        <ListGroup className="py-8 text-center text-sm text-muted">이 주에는 예정된 습관이 없어요.</ListGroup>
       )}
 
       {habits.length > 0 && (
-        <ListGroup className="px-3 pt-3 pb-1.5">
+        <ListGroup className="px-3 pt-3 pb-1">
           {/* 요일·날짜는 카드 맨 위에 한 번만. 아래 칸들은 이 열에 맞춰 선다. 오늘은 베리 채움(벽돌색은 지연에만 쓰니 일요일도 같은 색) */}
-          <View className="flex-row gap-1 pb-1.5">
+          <div className="flex gap-1 pb-2">
             {days.map((d, i) => {
               const isToday = d === today;
-              const tone = isToday ? 'text-accent-foreground' : undefined;
               return (
-                <View key={d} className={cn('flex-1 items-center gap-0.5 rounded-xl py-1.5', isToday && 'bg-accent')}>
-                  <Text className={cn('text-[12px] leading-[14px] font-semibold', tone ?? 'text-muted')}>{WEEKDAY_KO[i]}</Text>
-                  <Text className={cn('text-[16px] leading-5 tabular-nums', isToday ? 'font-bold' : 'font-medium', tone)}>
-                    {Number(d.slice(8))}
-                  </Text>
-                </View>
+                <div key={d} className={cn('flex flex-1 flex-col items-center rounded-2xl py-1.5', isToday && 'bg-accent text-white')}>
+                  <span className={cn('text-xs font-semibold', !isToday && 'text-muted')}>{WEEKDAY_KO[i]}</span>
+                  <span className={cn('text-base tabular-nums', isToday ? 'font-bold' : 'font-medium')}>{Number(d.slice(8))}</span>
+                </div>
               );
             })}
-          </View>
+          </div>
           {habits.map((h, i) => {
             const period = isPeriodic(h);
             const monthly = h.frequency_type === 'monthly';
             const current = streak(h, datesOf(h.id), today).current;
             return (
-              <Animated.View key={h.id} layout={MOVE_LAYOUT}>
-                <View className="border-t border-separator" />
-                <View className={cn('gap-1 pt-2.5 pb-1.5', h.archived_on && 'opacity-50')}>
-                  <View className="flex-row items-center">
-                    <Pressable
-                      className="min-h-11 flex-1 flex-row items-center gap-2.5 px-1 active:opacity-60"
-                      onPress={() => router.push({ pathname: '/habits/[id]/edit', params: { id: h.id } })}
-                      disabled={reordering}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${h.name} 편집`}
-                      {...a11yActionProps(sortActions(i, habits.length - 1, reorder))}
-                    >
-                      <HabitChip iconKey={h.icon_key} size={32} />
-                      <View className="flex-1">
-                        <Text className="text-[16px] leading-[22px] font-medium" numberOfLines={1}>
-                          {h.name}
-                        </Text>
-                        {/* 주·월 N회는 '이번 주 3/3 완료', '이번 달 4/10' */}
-                        {period && (
-                          <Text className="text-[13px] leading-[18px] font-medium text-muted">
-                            {periodCaption(
-                              monthly ? monthLabel : '이번 주',
-                              periodProgress(h, done.get(h.id) ?? new Set(), monthly ? month : start),
-                            )}
-                          </Text>
-                        )}
-                      </View>
-                      {h.archived_on && <Lozenge label="보관" />}
-                      {/* 흰 카드 위라 메달 원 바탕은 card */}
-                      {!reordering && <StreakBadge count={current} unit={streakUnit(h)} surface="card" />}
-                    </Pressable>
-                    {reordering && <MoveButtons index={i} max={habits.length - 1} label={h.name} onReorder={reorder} />}
-                  </View>
-                  <View className="flex-row gap-1">
-                    {days.map((d) => {
-                      const on = isDone(h.id, d);
-                      const scheduled = isScheduled(h, d);
-                      const future = d > today;
-                      const isToday = d === today;
-                      return (
+              // 순서를 바꿀 때 선은 제자리에 있고 행만 미끄러진다
+              <div key={h.id} className="border-t border-separator">
+                <motion.div layout="position" layoutDependency={i} transition={{ duration: duration.move, ease: easing.standard }}>
+                  <div className={cn('flex flex-col gap-1 py-2', h.archived_on && 'opacity-50')}>
+                    <div className="flex items-center">
+                      <button
+                        type="button"
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-left active:opacity-60"
+                        onClick={() => navigate(`/habits/${h.id}/edit`)}
+                        disabled={reordering}
+                        aria-label={`${h.name} 편집`}
+                      >
+                        <HabitChip iconKey={h.icon_key} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-base font-medium">{h.name}</span>
+                          {/* 주·월 N회는 '이번 주 3/3 완료', '이번 달 4/10' */}
+                          {period && (
+                            <span className="block text-sm text-muted">
+                              {periodCaption(
+                                monthly ? monthLabel : '이번 주',
+                                periodProgress(h, done.get(h.id) ?? new Set(), monthly ? month : start),
+                              )}
+                            </span>
+                          )}
+                        </span>
+                        {h.archived_on && <Lozenge label="보관" />}
+                        {/* 흰 카드 위라 메달 원 바탕은 card */}
+                        {!reordering && <StreakBadge count={current} unit={streakUnit(h)} surface="card" />}
+                      </button>
+                      {reordering && <MoveButtons index={i} max={habits.length - 1} label={h.name} onReorder={reorder} />}
+                    </div>
+                    <div className="flex gap-1">
+                      {days.map((d) => (
                         <Cell
                           key={d}
-                          disabled={!scheduled || future}
-                          onPress={() => {
-                            setPressed(`${h.id}|${d}`);
-                            if (on) haptic.uncheck();
-                            else haptic.checkStrong();
-                            toggleHabitLog(db, h.id, d);
-                          }}
-                          className={cn('h-11 flex-1 items-center justify-center rounded-[14px]', isToday && 'bg-accent-soft')}
-                          accessibilityRole="checkbox"
-                          aria-checked={on}
-                          aria-disabled={!scheduled || future}
-                          accessibilityLabel={`${h.name} ${formatKo(d)}`}
-                        >
-                          {on ? (
-                            // 누른 칸만 160ms 동안 베리로 찬다(화면을 처음 열 때는 연출하지 않는다)
-                            <Animated.View
-                              key="on"
-                              entering={pressed === `${h.id}|${d}` ? FILL : undefined}
-                              className="h-[30px] w-[30px] items-center justify-center rounded-full bg-accent"
-                            >
-                              <Icon name="check" size={16} tint={c.onAccent} />
-                            </Animated.View>
-                          ) : scheduled ? (
-                            // 할 날인데 안 한 칸: 빈 원. 오늘은 베리 테두리
-                            <View
-                              key="off"
-                              className={cn(
-                                'h-[30px] w-[30px] rounded-full',
-                                isToday ? 'border-2 border-accent' : 'border-[1.75px] border-track',
-                              )}
-                            />
-                          ) : (
-                            // 예정 아닌 날: 작은 점
-                            <View key="rest" className="h-[5px] w-[5px] rounded-full bg-track" />
-                          )}
-                        </Cell>
-                      );
-                    })}
-                  </View>
-                </View>
-              </Animated.View>
+                          state={isDone(h.id, d) ? 'on' : isScheduled(h, d) ? 'off' : 'rest'}
+                          isToday={d === today}
+                          disabled={!isScheduled(h, d) || d > today}
+                          onToggle={() => toggleHabitLog(db, h.id, d)}
+                          label={`${h.name} ${formatKo(d)}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
             );
           })}
         </ListGroup>
       )}
-    </ScrollView>
+    </TabScroll>
   );
 }
 
-type CellProps = Omit<PressableProps, 'children'> & { children: ReactNode; onPress: () => void };
-
-// 칸을 누르면 원이 0.8배로 눌렸다가 spring으로 살짝 넘쳐(약 1.1배) 돌아온다. 동작 줄이기면 튀지 않는다
-function Cell({ children, onPress, ...rest }: CellProps) {
-  const reduce = useReducedMotion();
-  const scale = useSharedValue(1);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+/**
+ * 하루 칸. 한 날은 베리 원 + 체크, 할 날인데 안 한 날은 빈 원(오늘은 베리 테두리), 예정 아닌 날은 작은 점.
+ * 누르면 원이 0.8배로 눌렸다가 살짝 넘쳐 돌아온다
+ */
+function Cell({
+  state,
+  isToday,
+  disabled,
+  onToggle,
+  label,
+}: {
+  state: 'on' | 'off' | 'rest';
+  isToday: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  const circle = useRef<HTMLSpanElement>(null);
   return (
-    <Pressable
-      {...rest}
-      onPress={() => {
-        if (!reduce) scale.set(withSequence(withTiming(0.8, { duration: 80 }), withSpring(1, spring.pop)));
-        onPress();
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => {
+        if (state === 'on') haptic.light();
+        else haptic.medium();
+        play(circle.current, popFrames(0.8, 1.1), 420);
+        onToggle();
       }}
+      className={cn('flex h-11 min-w-0 flex-1 items-center justify-center rounded-2xl', isToday && 'bg-accent-soft')}
+      role="checkbox"
+      aria-checked={state === 'on'}
+      aria-label={label}
     >
-      <Animated.View style={style}>{children}</Animated.View>
-    </Pressable>
+      <span
+        ref={circle}
+        className={cn(
+          'flex items-center justify-center rounded-full',
+          state === 'on' && 'size-8 bg-accent text-white transition-colors duration-[160ms]',
+          state === 'off' && ['size-8', isToday ? 'border-2 border-accent' : 'border-[1.5px] border-track'],
+          state === 'rest' && 'size-1.5 bg-track',
+        )}
+      >
+        {state === 'on' && <Icon name="check" size={16} />}
+      </span>
+    </button>
   );
 }
 
@@ -375,54 +321,50 @@ function WeekSummary({
   const up = delta != null && delta >= 1;
   const down = delta != null && delta <= -1;
   return (
-    <ListGroup className="gap-3 px-3 py-3.5">
-      <View
-        className="flex-row items-end gap-2 px-1"
-        accessible
-        accessibilityLabel={`${thisWeek ? '이번 주 ' : ''}평균 달성률 ${rate}%${up ? `, 지난주보다 ${delta}%p 올랐어요` : down ? `, 지난주보다 ${-delta!}%p 내렸어요` : ''}`}
+    <ListGroup className="flex flex-col gap-3 px-3 py-4">
+      <div
+        className="flex items-center gap-2 px-1"
+        role="img"
+        aria-label={`${thisWeek ? '이번 주 ' : ''}평균 달성률 ${rate}%${up ? `, 지난주보다 ${delta}% 올랐어요` : down ? `, 지난주보다 ${-delta!}% 내렸어요` : ''}`}
       >
-        <RollingNumber value={`${rate}%`} className="text-[34px] leading-[40px] font-bold" />
-        <View className="pb-1.5">
+        <RollingNumber value={`${rate}%`} className="text-3xl font-bold" />
+        <div className="text-xs">
           {(up || down) && (
-            <Text className={cn('text-[13px] leading-4 font-semibold', up ? 'text-success-soft-foreground' : 'text-danger')}>
-              {up ? '▲' : '▼'} {Math.abs(delta!)}%p
-            </Text>
+            <p className={cn('font-semibold', up ? 'text-success-ink' : 'text-danger-ink')}>
+              {up ? '▲' : '▼'} {Math.abs(delta!)}%
+            </p>
           )}
-          <Text className="text-[13px] leading-4 text-muted">{up || down ? '지난주보다' : thisWeek ? '이번 주 평균' : '주 평균'}</Text>
-        </View>
-      </View>
-      <View className="flex-row gap-1" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <p className="text-muted">{up || down ? '지난주보다' : thisWeek ? '이번 주 평균' : '주 평균'}</p>
+        </div>
+      </div>
+      <div className="flex gap-1" aria-hidden>
         {dayRates.map((r, i) => (
-          <View key={i} className="h-[34px] flex-1 items-center justify-end">
+          <div key={i} className="flex h-8 flex-1 flex-col items-center justify-end">
             <Berry rate={r} />
-          </View>
+          </div>
         ))}
-      </View>
+      </div>
     </ListGroup>
   );
 }
 
-// 베리 한 알. 달성률만큼 아래에서부터 베리로 찬다(값이 바뀌면 부드럽게, 동작 줄이기면 즉시)
+// 베리 한 알. 달성률만큼 아래에서부터 베리로 찬다
 function Berry({ rate }: { rate: number | null | undefined }) {
-  const fill = useSharedValue(rate ?? 0);
-  useEffect(() => {
-    fill.set(withTiming(rate ?? 0, { duration: duration.collapse, easing: easing.standard, reduceMotion: ReduceMotion.System }));
-  }, [rate, fill]);
-  const style = useAnimatedStyle(() => ({ height: `${fill.get()}%` }));
   // 예정 습관이 없던 날: 작은 점
-  if (rate === null) return <View className="mb-[11px] h-[5px] w-[5px] rounded-full bg-track" />;
+  if (rate === null) return <span className="mb-[11px] size-1.5 rounded-full bg-track" />;
+  const future = rate === undefined;
   return (
-    <View className="items-center">
+    <>
       {/* 꼭지 잎. 아직 안 온 날은 흐린 track */}
-      <View className={cn('-mb-0.5 h-1.5 w-2.5 rounded-full', rate === undefined ? 'bg-track' : 'bg-success')} />
-      <View
+      <span className={cn('-mb-0.5 h-1.5 w-2.5 rounded-full', future ? 'bg-track' : 'bg-success')} />
+      <span
         className={cn(
-          'h-[26px] w-[26px] justify-end overflow-hidden rounded-full',
-          rate === undefined ? 'border-[1.75px] border-track' : 'bg-success-soft',
+          'flex size-7 flex-col justify-end overflow-hidden rounded-full',
+          future ? 'border-[1.5px] border-track' : 'bg-success-soft',
         )}
       >
-        <Animated.View className="w-full bg-accent" style={style} />
-      </View>
-    </View>
+        <span className="w-full bg-accent transition-[height] duration-[220ms] ease-standard" style={{ height: `${rate ?? 0}%` }} />
+      </span>
+    </>
   );
 }

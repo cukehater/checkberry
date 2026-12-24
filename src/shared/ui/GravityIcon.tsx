@@ -1,22 +1,23 @@
 import { memo } from 'react';
-import Svg, { Path } from 'react-native-svg';
 import { GRAVITY_ICONS, type GravityIconName, type IconPath } from './gravity-icons.data';
 
-type Props = {
+/** Gravity UI 아이콘(16 격자, 채운 모양). 색은 글자색을 따른다 */
+export const GravityIcon = memo(function GravityIcon({
+  name,
+  size = 16,
+  className,
+}: {
   name: GravityIconName;
   size?: number;
-  color: string;
-};
-
-/** Gravity UI 아이콘 (16 격자, 채운 모양). 색은 부모가 넘긴다. */
-export const GravityIcon = memo(function GravityIcon({ name, size = 16, color }: Props) {
+  className?: string;
+}) {
   const paths: readonly IconPath[] = GRAVITY_ICONS[name];
   return (
-    <Svg width={size} height={size} viewBox="0 0 16 16" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden>
       {paths.map((p, i) => (
-        <Path key={i} d={p.d} fill={color} fillRule={p.evenOdd ? 'evenodd' : 'nonzero'} clipRule={p.evenOdd ? 'evenodd' : 'nonzero'} />
+        <path key={i} d={p.d} fillRule={p.evenOdd ? 'evenodd' : undefined} clipRule={p.evenOdd ? 'evenodd' : undefined} />
       ))}
-    </Svg>
+    </svg>
   );
 });
 

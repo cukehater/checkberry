@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 import { deleteGroup, renameGroup } from '../repo';
 
 // 그룹(deleted_at, name)과 할 일(group_id)만 흉내 내는 가짜 DB. repo가 쓰는 문장만 알아듣는다

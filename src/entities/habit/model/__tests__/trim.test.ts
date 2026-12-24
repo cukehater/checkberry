@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 import { saveHabitTrimmingLogs } from '../repo';
 
 // habit_logs 행과 habits 시작일만 흉내 내는 가짜 DB. SQL 앞부분으로 동작을 고른다

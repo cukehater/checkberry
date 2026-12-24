@@ -1,10 +1,13 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from '@/shared/db';
 import { toggleTask } from '../../ui/toggleTask';
 import type { EventRow } from '../repo';
 
-jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn() }));
 const undos: (() => void)[] = [];
-jest.mock('@/shared/ui', () => ({ confirm: jest.fn(), showUndo: (_: string, undo: () => void) => undos.push(undo) }));
+vi.mock('@/shared/ui', () => ({
+  confirm: vi.fn(),
+  haptic: { select: vi.fn() },
+  showUndo: (_: string, undo: () => void) => undos.push(undo),
+}));
 
 // 날짜 UPDATE(start_date, end_date)만 기록하는 가짜 DB
 function fakeDb() {

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Checkberry is an offline-only habit and schedule app (Expo SDK 58, React Native 0.88, Expo Router, pnpm). All data lives in a local SQLite file on the device; there is no server, login, or sync.
+Checkberry is an offline-only habit and schedule PWA (Vite, React 19, React Router, Tailwind CSS v4, pnpm), used mostly from the iPhone home screen. All data lives in a SQLite file in the browser's storage (OPFS); there is no server, login, or sync.
 
 @AGENTS.md
 @ARCHITECTURE.md
@@ -10,39 +10,40 @@ Checkberry is an offline-only habit and schedule app (Expo SDK 58, React Native 
 ## Commands
 
 ```bash
-pnpm start                      # dev server (use `npx expo start -c` after any dependency change)
-pnpm verify                     # lint + prettier --check + steiger (FSD) + knip; any error OR warning fails it (eslint --max-warnings 0, steiger --fail-on-warnings); runs on every commit via husky
+pnpm dev                        # dev server (no service worker on localhost)
+pnpm verify                     # lint + prettier --check + steiger (FSD) + knip; any error OR warning fails it; runs on every commit via husky
 pnpm typecheck                  # tsc --noEmit (not in the commit hook, run it yourself)
-pnpm test                       # jest (jest-expo preset)
+pnpm test                       # vitest run
 pnpm test src/entities/habit    # tests under one path
 pnpm test -t 'streak'           # tests whose name matches
 pnpm format                     # prettier --write .
 pnpm knip:fix                   # remove unused exports/deps (never deletes files)
-pnpm build:web                  # PWA: web export to dist/, move package assets to assets/vendor, workbox service worker (vercel.json sends the COOP/COEP headers, see ARCHITECTURE.md)
-npx expo install <pkg>          # add deps; append `-- -D` for devDependencies
-CI=1 npx expo export --platform ios --output-dir <tmp>   # build the JS bundle without a device
+pnpm build                      # vite build to dist/ + workbox service worker (dist/sw.js)
+pnpm preview --host 127.0.0.1   # serve dist/; use 127.0.0.1, not localhost, to get the service worker
 ```
 
-Xcode and iOS simulators are installed, but `xcode-select` points to Command Line Tools, so prefix simulator commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (plain `xcrun simctl` fails with "unable to find utility"). There is no dev client or `ios/` folder; the app runs in Expo Go:
+Check flows in a browser with `playwright-cli`, then in the iPhone simulator with the app added to the home screen: that is the only place to check safe areas, the status bar, the keyboard, long press and drag. The home screen app has its own storage, separate from Safari, per origin.
+
+Xcode and iOS simulators are installed, but `xcode-select` points to Command Line Tools, so prefix simulator commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (plain `xcrun simctl` fails with "unable to find utility").
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-xcrun simctl list devices booted                          # use the UDID when several are booted
-xcrun simctl terminate <udid> host.exp.Exponent           # Expo Go can keep an old bundle; relaunch to load current code
-xcrun simctl openurl <udid> exp://127.0.0.1:8081          # open the app (Metro must be running)
-xcrun simctl openurl <udid> exp://127.0.0.1:8081/--/tasks # deep link a tab: /--/, /--/tasks, /--/habits, /--/calendar
+xcrun simctl list devices booted                 # use the UDID when several are booted
+xcrun simctl openurl <udid> http://127.0.0.1:4173
+xcrun simctl terminate <udid> com.apple.webapp   # quit the home screen app; open it twice to pick up a new build
 xcrun simctl io <udid> screenshot <file>.png
 xcrun simctl ui <udid> appearance dark|light
 ```
 
-Start your own Metro without `CI=1` (for example `npx expo start --port 8082 < /dev/null` in the background): `CI=1` turns off file watching, so the simulator keeps getting the first bundle and later edits never show. `simctl` cannot tap or swipe. Maestro is installed (`/opt/homebrew/bin/maestro`, needs the same `DEVELOPER_DIR`): `maestro --device <udid> test flow.yaml` taps by visible text. The first `openurl` on a simulator shows an "'Expo Go'에서 열겠습니까?" prompt; tap `열기` with Maestro. `takeScreenshot` only writes inside `--test-output-dir`, so take screenshots with `simctl io` instead. Maestro cannot type Korean with `inputText` (use ASCII test text). Pressables with an accessibility role merge their children's text into one label (a task row reads `제목, D-Day, 11월 21일`, its checkbox `제목 완료`), so select with that exact label or a regex like `'제목, .*'`, and target text inputs by placeholder. To see a sub-second animation, record with `xcrun simctl io <udid> recordVideo --codec h264 <file>.mov` (stop with SIGINT) and pull frames with an `AVAssetImageGenerator` swift script; `simctl screenshot` is too slow to catch it. Maestro cannot press-and-hold then drag (its swipe never holds first), so long-press drags cannot be driven with it; send raw HID touches to `idb_companion` (`/opt/homebrew/bin/idb_companion`) from the `fb-idb` Python client in a scratch venv: touch down, wait about 0.6s, move in small steps, touch up (`client.hid(async_generator)`). A finger placed while a list is still coasting only stops the scroll, so wait about 3s after a flick before testing a long-press drag, and move past the next row's middle (more than one full row). The same touches work in the PWA added to the home screen, which is the only place to check safe areas, the status bar, long press and drag for the web build; serve `dist/` with the `vercel.json` headers on `127.0.0.1` and relaunch the app twice to pick up a new build. Haptics and real-device timing still need a phone. Verify with typecheck, tests, `pnpm verify`, a bundle export, and simulator screenshots (light and dark), and say plainly what was not checked by interaction. Impeccable review screenshots go in `.impeccable/review/`.
+`simctl` cannot tap or swipe. Send raw HID touches to `idb_companion` (`/opt/homebrew/bin/idb_companion`) from the `fb-idb` Python client in a scratch venv: touch down, move in small steps, touch up (`client.hid(async_generator)`); hold about 0.8s for a long press. A finger placed while a list is still coasting only stops the scroll, so wait about 3s after a flick. HID text goes through the Korean keyboard layout when that is active (`rk` types `가`). To see a sub-second animation, record with `xcrun simctl io <udid> recordVideo --codec h264 <file>.mov` (stop with SIGINT) and pull frames with an `AVAssetImageGenerator` swift script. Haptics and real-device timing still need a phone. Verify with typecheck, tests, `pnpm verify`, a build, and screenshots (light and dark), and say plainly what was not checked by interaction. Impeccable review screenshots go in `.impeccable/review/`.
 
 ## Runtime flow
 
-1. `src/app/_layout.tsx` wraps everything in `SafeAreaProvider` and `HeroUINativeProvider`, holds the system splash (`expo-splash-screen`), and opens `justdoit.db` through `SQLiteProvider` with `onInit={initDb}` (runs `migrate`, then `normalizeHabitIcons` to move old habit icon keys to `ph:<Phosphor name>`, then `loadTheme`; suspends until done) and `enableChangeListener`. Once the DB is ready it hides the system splash and shows `BrandSplash` for 0.7s. If the DB cannot open, the exported `ErrorBoundary` shows the cause and a retry button. On the web `initDb` also asks the browser to keep the storage (`navigator.storage.persist()`).
-2. `src/app/(tabs)/_layout.tsx` reads the `onboarded` setting and redirects to `/welcome` until it is `'1'`.
-3. Screens read with `useQuery` (`src/shared/db/useQuery.ts`), which re-runs its SQL on any DB change event. Writes go through repo functions in `src/entities/*/model/repo.ts`, so saving in a sheet refreshes every mounted tab without manual state passing.
-4. `event` and `habits/*` routes are `presentation: 'modal'` sheets with the system header off; forms inside them use `FormScreen header={<SheetHeader title onSave />}` and `useFocusAfterTransition` (see ARCHITECTURE.md for why).
+1. `src/app/main.tsx` creates the `SQLiteDatabase` (a web worker opens the file) and the `ready` promise: `migrate`, `normalizeHabitIcons` (moves old habit icon keys to `ph:<Phosphor name>`), `loadTheme`, `loadPhosphorIcons`. The root route loader waits for it, `BrandSplash` covers the app until then and for at least 0.7s, and `ErrorScreen` shows the cause and a retry button if the DB cannot open. It also asks the browser to keep the storage (`navigator.storage.persist()`) and registers the service worker.
+2. The loader of the `Shell` route reads the `onboarded` setting and redirects to `/welcome` until it is `'1'`.
+3. `src/app/Shell.tsx` keeps all four tabs mounted and draws settings and sheets over them from the URL.
+4. Screens read with `useQuery` (`src/shared/db/useQuery.ts`), which re-runs its SQL when a table it reads changes. Writes go through repo functions in `src/entities/*/model/repo.ts`, so saving in a sheet refreshes every mounted tab without manual state passing.
+5. Sheets use `FormScreen` and `useSheetGuard` (asks before discarding edits, also on browser back). After adding a task the sheet calls `showHighlight(path, id)` and closes to that tab.
 
 ## Before every commit
 
@@ -70,4 +71,6 @@ If none needs a change, say so in the commit report. `pnpm verify` runs prettier
 - `events.repeat_day` keeps the original day of a monthly repeat (31) while `start_date` falls on a shorter month (28), so the next month returns to 31. NULL means "use the day of `start_date`". Editing the dates in the sheet clears it.
 - `events.priority` uses three levels stored as 1 (낮음), 3 (보통), 5 (높음); old 2/4 values are read by range (`priorityOf`). `habits.icon_key` is `ph:<Phosphor name>`; old keys are normalized on startup and after restore.
 - Dates are device-local calendar strings; date math in `src/shared/lib/dates.ts` parses them as UTC midnight to avoid DST issues.
-- `snapshot()` copies the whole DB file to `documents/snapshots/` (keeps 7) before migrations, restore, and wipe. Backups are JSON via the share sheet (`src/features/backup`).
+- The DB file is `checkberry/justdoit.db` in OPFS, opened with `AccessHandlePoolVFS`. Do not rename either one: people's data is there. On first start `src/shared/db/adopt.ts` moves the data of older versions, which used another folder name, and leaves the marker file `checkberry.ready`.
+- Backups are JSON through the share sheet on touch devices, a download elsewhere (`src/features/backup`). There is no automatic snapshot, so restore and wipe tell the user to make a backup first.
+- `settings` keys: `onboarded`, `theme`, `last_backup_at`, `recentIcons`, `recentEmojis` (JSON arrays, `useRecent`).

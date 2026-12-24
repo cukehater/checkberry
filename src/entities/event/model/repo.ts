@@ -1,5 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { nowIso, uuidv7 } from '@/shared/db';
+import { nowIso, uuidv7, type SQLiteDatabase } from '@/shared/db';
 import { addDays, type DateStr, diffDays, todayStr } from '@/shared/lib';
 import { dayOf, earlyCompletion, nextOccurrence, type Repeat } from './tasks';
 
