@@ -47,11 +47,11 @@ export function WelcomePage() {
           <ListGroup className="mt-8 animate-rise [animation-delay:100ms]">
             {FEATURES.map(([icon, title, desc], i) => (
               <div key={title}>
-                {i > 0 && <Separator className="ml-13" />}
+                {i > 0 && <Separator className="ml-11" />}
                 <div className="flex items-center gap-3">
-                  <IconChip name={icon} size={40} />
+                  <IconChip name={icon} />
                   <div className="flex min-w-0 flex-1 flex-col py-3">
-                    <h2 className="text-base font-semibold">{title}</h2>
+                    <h2 className="text-base font-medium">{title}</h2>
                     <p className="text-sm text-muted">{desc}</p>
                   </div>
                 </div>

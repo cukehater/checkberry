@@ -13,7 +13,7 @@ export function DateCard({ label, value, onChange }: { label: string; value: Dat
         className="flex h-14 w-full items-center gap-3 px-4 text-left text-base active:opacity-70"
         aria-expanded={open}
       >
-        <IconChip name="calendar" tone="neutral" size={32} />
+        <IconChip name="calendar" tone="neutral" />
         <span className="flex-1 font-medium">{label}</span>
         <span>{formatKo(value)}</span>
         <Icon name="chevron-right" size={16} className="text-muted" />

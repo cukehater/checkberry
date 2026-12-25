@@ -44,17 +44,30 @@ export function MoveButtons({
   );
 }
 
-/** 묶음 제목 오른쪽 끝의 순서 변경 모드 스위치(↑↓ 아이콘). 켜면 베리 체크로 바뀐다. section은 어느 묶음인지 읽어 주는 이름 */
-export function ReorderButton({ section, on, onClick }: { section: string; on: boolean; onClick: () => void }) {
+/** 묶음 제목 오른쪽 끝의 순서 변경 모드 스위치(↑↓ 아이콘). 켜면 베리 체크로 바뀌고 왼쪽에 취소(X)가 나온다. section은 어느 묶음인지 읽어 주는 이름 */
+export function ReorderButton({
+  section,
+  on,
+  onClick,
+  onCancel,
+}: {
+  section: string;
+  on: boolean;
+  onClick: () => void;
+  /** 모드를 켜기 전 순서로 되돌리고 끈다 */
+  onCancel: () => void;
+}) {
   return (
-    <IconButton
-      name={on ? 'check' : 'reorder'}
-      tone={on ? 'accent' : 'neutral'}
-      small
-      size={14}
-      onClick={onClick}
-      label={`${section} 순서 변경${on ? ' 완료' : ''}`}
-      className="-my-1.5 -mr-1.5"
-    />
+    <div className="-my-1.5 -mr-1.5 flex">
+      {on && <IconButton name="close" small size={14} onClick={onCancel} label={`${section} 순서 변경 취소`} />}
+      <IconButton
+        name={on ? 'check' : 'reorder'}
+        tone={on ? 'accent' : 'neutral'}
+        small
+        size={14}
+        onClick={onClick}
+        label={`${section} 순서 변경${on ? ' 완료' : ''}`}
+      />
+    </div>
   );
 }

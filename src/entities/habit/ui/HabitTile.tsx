@@ -35,7 +35,7 @@ function Shards() {
 }
 
 /**
- * 오늘 화면 습관 타일. 한 줄에 하나씩 전체 폭(60px, 모서리 16). [원 36][이름 / 캡션][연속 메달 배지].
+ * 오늘 화면 습관 타일. 한 줄에 하나씩 전체 폭(60px, 모서리 16). [원 32][이름 / 캡션][연속 메달 배지].
  * todo: 베리 soft 원 + 아이콘 / done: 베리 원이 튀며 차고 흰 체크가 그려진다 /
  * goalDone: 주·월 N회 목표를 이번 주·달에 채운 날(오늘 분모에서 빠짐). 베리 soft 원 + 1.5px 베리 테두리 + 베리 ink 체크
  */
@@ -86,12 +86,12 @@ export function HabitTile({
         <span
           ref={circle}
           className={cn(
-            'flex size-9 items-center justify-center rounded-full bg-accent-soft text-accent-ink transition-colors duration-200',
+            'flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent-ink transition-colors duration-200',
             state === 'goalDone' && 'border-[1.5px] border-accent',
             done && 'bg-accent text-white',
           )}
         >
-          {state === 'todo' ? <HabitIcon iconKey={iconKey} size={18} /> : <CheckGlyph size={18} />}
+          {state === 'todo' ? <HabitIcon iconKey={iconKey} size={16} /> : <CheckGlyph size={16} />}
         </span>
         {burst > 0 && <Shards key={burst} />}
       </span>

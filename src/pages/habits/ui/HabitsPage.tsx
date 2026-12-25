@@ -28,6 +28,7 @@ import {
   formatMD,
   monthStart,
   reorderIds,
+  restoreIds,
   useToday,
   WEEKDAY_KO,
   weekOfMonthLabel,
@@ -49,6 +50,7 @@ import {
   popFrames,
   ReorderButton,
   RollingNumber,
+  Separator,
   TabScroll,
 } from '@/shared/ui';
 
@@ -58,8 +60,9 @@ export function HabitsPage() {
   const navigate = useNavigate();
   const today = useToday();
   const scrollRef = useRef<HTMLDivElement>(null);
-  // 순서 변경 모드: 습관마다 연속 기록 배지 자리에 위·아래 화살표가 나온다
-  const [reordering, setReordering] = useState(false);
+  // 순서 변경 모드: 습관마다 연속 기록 배지 자리에 위·아래 화살표가 나온다. 값은 모드를 켰을 때의 전체 순서이고, 취소하면 이 순서로 되돌린다
+  const [orderBefore, setOrderBefore] = useState<string[] | null>(null);
+  const reordering = !!orderBefore;
   const [start, setStart] = useState(weekStart(today));
   // 켜 둔 채 주가 바뀌면, 이번 주를 보던 중일 때만 새 주로 따라간다(렌더 중 상태 조정)
   const [seen, setSeen] = useState(today);
@@ -82,6 +85,16 @@ export function HabitsPage() {
         to,
       ),
     );
+  const cancelReorder = (ids: string[]) => {
+    setHabitOrder(
+      db,
+      restoreIds(
+        allHabits.map((h) => h.id),
+        ids,
+      ),
+    );
+    setOrderBefore(null);
+  };
   const thisWeek = start === weekStart(today);
   // 월 N회 진행을 셀 달. 이번 주를 보면 이번 달, 다른 주면 그 주 토요일이 속한 달
   const month = monthStart(thisWeek ? today : days[6]);
@@ -142,7 +155,12 @@ export function HabitsPage() {
           <div className="flex gap-2">
             {!thisWeek && allHabits.length > 0 && <PillButton label="이번 주" onClick={() => setStart(weekStart(today))} />}
             {(reordering || habits.length > 1) && (
-              <ReorderButton section="습관" on={reordering} onClick={() => setReordering(!reordering)} />
+              <ReorderButton
+                section="습관"
+                on={reordering}
+                onClick={() => setOrderBefore(reordering ? null : allHabits.map((h) => h.id))}
+                onCancel={() => orderBefore && cancelReorder(orderBefore)}
+              />
             )}
           </div>
         }
@@ -201,18 +219,19 @@ export function HabitsPage() {
             const current = streak(h, datesOf(h.id), today).current;
             return (
               // 순서를 바꿀 때 선은 제자리에 있고 행만 미끄러진다
-              <div key={h.id} className="border-t border-separator">
+              <div key={h.id}>
+                <Separator className="mx-1" />
                 <motion.div layout="position" layoutDependency={i} transition={{ duration: duration.move, ease: easing.standard }}>
                   <div className={cn('flex flex-col gap-1 py-2', h.archived_on && 'opacity-50')}>
-                    <div className="flex items-center">
+                    <div className="flex items-center px-1">
                       <button
                         type="button"
-                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-left active:opacity-60"
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left active:opacity-60"
                         onClick={() => navigate(`/habits/${h.id}/edit`)}
                         disabled={reordering}
                         aria-label={`${h.name} 편집`}
                       >
-                        <HabitChip iconKey={h.icon_key} size={32} />
+                        <HabitChip iconKey={h.icon_key} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-base font-medium">{h.name}</span>
                           {/* 주·월 N회는 '이번 주 3/3 완료', '이번 달 4/10' */}

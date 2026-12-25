@@ -29,7 +29,7 @@ function Grid({ items, selected, onPick }: { items: string[]; selected: string; 
           type="button"
           onClick={() => onPick(e)}
           className={cn(
-            'flex aspect-square items-center justify-center rounded-xl text-2xl active:bg-default',
+            'flex aspect-square items-center justify-center rounded-2xl text-2xl active:bg-default',
             e === selected && 'bg-accent-soft',
           )}
           aria-label={LABELS.get(e)}
@@ -82,7 +82,7 @@ export function EmojiSheet({
           <IconButton name="close" size={16} onClick={onClose} label="닫기" />
         </div>
       </div>
-      <div className="shrink-0 px-4 pt-2 pb-1">
+      <div className="shrink-0 px-4 py-2">
         <SearchField value={query} onValueChange={setQuery} placeholder="찾기 (예: 운동, 커피)" aria-label="이모지 찾기" />
       </div>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(var(--keyboard)+16px)]">

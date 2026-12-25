@@ -6,14 +6,11 @@ export function HabitIcon({ iconKey, size = 22 }: { iconKey: string; size?: numb
   return <PhosphorIcon name={habitIconName(iconKey)} size={size} />;
 }
 
-/** 습관 유형 아이콘. 베리 soft 원 위 글리프(IconChip과 같은 모양) */
-export function HabitChip({ iconKey, size = 28 }: { iconKey: string; size?: number }) {
+/** 습관 유형 아이콘. 베리 soft 32px 원 위 16px 글리프(IconChip과 같은 모양) */
+export function HabitChip({ iconKey }: { iconKey: string }) {
   return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink"
-      style={{ width: size, height: size }}
-    >
-      <HabitIcon iconKey={iconKey} size={Math.round(size / 2)} />
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
+      <HabitIcon iconKey={iconKey} size={16} />
     </span>
   );
 }

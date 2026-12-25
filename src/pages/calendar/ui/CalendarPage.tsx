@@ -15,7 +15,19 @@ import {
   WEEKDAY_KO,
   weekStart,
 } from '@/shared/lib';
-import { duration, easing, glide, LargeTitle, PeriodNav, PillButton, spring, useChromeScroll, usePan, useTabRepress } from '@/shared/ui';
+import {
+  duration,
+  easing,
+  glide,
+  LargeTitle,
+  PeriodNav,
+  PillButton,
+  Separator,
+  spring,
+  useChromeScroll,
+  usePan,
+  useTabRepress,
+} from '@/shared/ui';
 import { DayPanel } from './DayPanel';
 
 // 달력을 폭의 25% 넘게 밀거나 빠르게 튕기면 이전/다음 달로 넘긴다
@@ -125,10 +137,10 @@ export function CalendarPage() {
         onScroll={onScroll}
         className={open ? 'shrink-0' : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-(--tab-bar-inset)'}
       >
-        {/* 달력은 좌우 여백 없이 칸을 채워야 해서 ListGroup 대신 같은 카드 모양을 직접 그린다 */}
-        <motion.div {...pan} style={{ ...pan.style, x: pageX }} className="mx-4 rounded-3xl bg-card p-2 shadow-card">
+        {/* 밀어서 움직이는 면이라 ListGroup 대신 같은 카드 모양을 직접 그린다. 7열은 습관 탭 요일 열과 같은 자리(안쪽 12, 칸 사이 4) */}
+        <motion.div {...pan} style={{ ...pan.style, x: pageX }} className="mx-4 rounded-3xl bg-card px-3 py-2 shadow-card">
           {/* 요일 머리. 벽돌색은 지연에만 쓰니 일요일도 같은 색 */}
-          <div className="flex h-6 items-center text-center text-xs font-semibold text-muted" aria-hidden>
+          <div className="flex h-6 items-center gap-1 text-center text-xs font-semibold text-muted" aria-hidden>
             {WEEKDAY_KO.map((w) => (
               <span key={w} className="flex-1">
                 {w}
@@ -141,11 +153,11 @@ export function CalendarPage() {
             <div
               key={wi}
               className={cn(
-                'flex overflow-hidden border-t transition-[height] duration-[250ms] ease-standard',
-                wi === 0 ? 'border-transparent' : 'border-separator',
+                'relative flex gap-1 overflow-hidden transition-[height] duration-[250ms] ease-standard',
                 expanded ? 'h-21' : 'h-12',
               )}
             >
+              {wi > 0 && <Separator className="absolute inset-x-1 top-0" />}
               {days.slice(wi * 7, wi * 7 + 7).map((d) => {
                 const isToday = d === today;
                 const isSelected = d === selected;
@@ -157,7 +169,7 @@ export function CalendarPage() {
                     type="button"
                     onClick={() => tapDay(d)}
                     className={cn(
-                      'relative flex min-w-0 flex-1 flex-col items-center pt-1.5 -outline-offset-2!',
+                      'relative flex min-w-0 flex-1 flex-col items-center pt-1 -outline-offset-2!',
                       d.slice(0, 7) !== anchor.slice(0, 7) && 'opacity-35',
                     )}
                     aria-pressed={isSelected}
@@ -167,7 +179,7 @@ export function CalendarPage() {
                     {/* 고른 날은 베리 원(커지며 나타남), 오늘은 옅은 베리 원 */}
                     <span
                       className={cn(
-                        'relative flex size-7 items-center justify-center rounded-full text-sm font-medium tabular-nums',
+                        'relative flex size-8 items-center justify-center rounded-full text-sm font-medium tabular-nums',
                         (isSelected || isToday) && 'font-bold',
                         isSelected ? 'text-white' : isToday && 'bg-accent-soft text-accent-ink',
                       )}

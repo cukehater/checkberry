@@ -208,34 +208,33 @@ export function EventPage({ id, date }: { id?: string; date?: string }) {
             if (end && end < d) setEnd('');
           }}
         />
-      </Section>
-
-      <div className="rounded-3xl bg-card shadow-card">
-        <DateRow
-          label="시작일"
-          value={start}
-          empty="없음"
-          fallback={today}
-          range={end ? { start, end } : undefined}
-          onChange={(d) => {
-            setStart(d);
-            if (end && end < d) setEnd('');
-          }}
-        />
-        {start !== '' && (
+        <div className="rounded-3xl bg-card shadow-card">
           <DateRow
-            label="종료일"
-            value={end}
-            empty="여러 날일 때"
-            fallback={start}
-            min={start}
+            label="시작일"
+            value={start}
+            empty="없음"
+            fallback={today}
             range={end ? { start, end } : undefined}
-            onChange={setEnd}
-            onClear={end !== '' ? () => setEnd('') : undefined}
-            divider
+            onChange={(d) => {
+              setStart(d);
+              if (end && end < d) setEnd('');
+            }}
           />
-        )}
-      </div>
+          {start !== '' && (
+            <DateRow
+              label="종료일"
+              value={end}
+              empty="여러 날일 때"
+              fallback={start}
+              min={start}
+              range={end ? { start, end } : undefined}
+              onChange={setEnd}
+              onClear={end !== '' ? () => setEnd('') : undefined}
+              divider
+            />
+          )}
+        </div>
+      </Section>
 
       {start !== '' && (
         <Section title="반복">

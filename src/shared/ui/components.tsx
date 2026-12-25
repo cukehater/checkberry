@@ -154,17 +154,16 @@ export function Lozenge({
   );
 }
 
-/** 유형 아이콘 칩. 원 안 글리프(크기의 절반). accent는 베리 soft 면(환영 기능 목록), neutral은 회색 면 + 보조 글자색(설정 행·날짜 행) */
-export function IconChip({ name, size = 32, tone = 'accent' }: { name: IconName; size?: number; tone?: 'accent' | 'neutral' }) {
+/** 유형 아이콘 칩. 32px 원 안 16px 글리프. accent는 베리 soft 면(환영 기능 목록), neutral은 회색 면 + 보조 글자색(설정 행·날짜 행) */
+export function IconChip({ name, tone = 'accent' }: { name: IconName; tone?: 'accent' | 'neutral' }) {
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full',
+        'flex size-8 shrink-0 items-center justify-center rounded-full',
         tone === 'accent' ? 'bg-accent-soft text-accent-ink' : 'bg-default text-muted',
       )}
-      style={{ width: size, height: size }}
     >
-      <Icon name={name} size={Math.round(size / 2)} filled />
+      <Icon name={name} size={16} filled />
     </span>
   );
 }

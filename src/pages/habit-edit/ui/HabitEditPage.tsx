@@ -181,7 +181,7 @@ export function HabitEditPage({ id }: { id?: string }) {
         // 편집: 습관 이름 줄 + 통계 세 칸 + 지금 연속 기록 단계 카드
         <ListGroup className="flex flex-col gap-3 py-4">
           <div className="flex items-center gap-3">
-            <HabitChip iconKey={icon} size={32} />
+            <HabitChip iconKey={icon} />
             <h2 className={cn('min-w-0 flex-1 truncate text-lg font-semibold', !trimmed && 'text-muted')}>{trimmed || '습관 이름'}</h2>
           </div>
           <dl className="flex">
@@ -232,7 +232,7 @@ export function HabitEditPage({ id }: { id?: string }) {
         onClick={() => setPicking(true)}
         className="flex h-14 items-center gap-3 rounded-3xl bg-card px-4 text-left shadow-card active:opacity-70"
       >
-        <HabitChip iconKey={icon} size={32} />
+        <HabitChip iconKey={icon} />
         <span className="flex-1 text-base font-medium">아이콘 고르기</span>
         <Icon name="chevron-right" size={16} className="text-muted" />
       </button>

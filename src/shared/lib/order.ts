@@ -10,3 +10,8 @@ export function reorderIds(full: string[], visible: string[], from: number, to: 
   const at = rest.indexOf(anchor) + (to > from ? 1 : 0);
   return [...rest.slice(0, at), moved, ...rest.slice(at)];
 }
+
+/** 순서 변경 취소: 지금 목록(full)을 편집 전 순서(before)로 되돌린다. 그사이 추가된 항목은 뒤에 남고 빠진 항목은 넣지 않는다 */
+export function restoreIds(full: string[], before: string[]): string[] {
+  return [...before.filter((id) => full.includes(id)), ...full.filter((id) => !before.includes(id))];
+}

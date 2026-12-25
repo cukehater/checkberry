@@ -5,7 +5,7 @@ import { cn } from '../lib/utils';
 import { IconButton } from './components';
 
 /**
- * 카드 안에 펼치는 달력. 고른 날은 베리 원, 오늘은 베리 soft 원, range가 있으면 시작~종료를 연한 베리 띠로 잇는다. 일요일은 빨강
+ * 카드 안에 펼치는 달력. 고른 날은 베리 원, 오늘은 베리 soft 원, range가 있으면 시작~종료를 연한 베리 띠로 잇는다. 벽돌색은 지연에만 쓰니 일요일도 같은 색
  */
 export function DatePicker({
   value,
@@ -38,8 +38,8 @@ export function DatePicker({
         </div>
       </div>
       <div className="grid grid-cols-7 text-center">
-        {WEEKDAY_KO.map((w, i) => (
-          <span key={w} className={cn('h-6 text-xs font-semibold text-muted', i === 0 && 'text-danger-ink')} aria-hidden>
+        {WEEKDAY_KO.map((w) => (
+          <span key={w} className="h-6 text-xs font-semibold text-muted" aria-hidden>
             {w}
           </span>
         ))}
@@ -63,7 +63,7 @@ export function DatePicker({
               {inBand && (
                 <span
                   className={cn(
-                    'absolute inset-y-0.5 bg-accent-soft',
+                    'absolute inset-y-1 bg-accent-soft',
                     d === band?.start ? 'left-1/2' : 'left-0',
                     d === band?.end ? 'right-1/2' : 'right-0',
                   )}
@@ -71,8 +71,7 @@ export function DatePicker({
               )}
               <span
                 className={cn(
-                  'relative flex size-9 items-center justify-center rounded-full text-base tabular-nums',
-                  i % 7 === 0 && 'text-danger-ink',
+                  'relative flex size-8 items-center justify-center rounded-full text-base tabular-nums',
                   isToday && ['font-semibold text-accent-ink', !inBand && 'bg-accent-soft'],
                   on && 'bg-accent font-semibold text-white',
                 )}

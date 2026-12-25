@@ -40,7 +40,7 @@ export function UndoBar() {
             exit={{ opacity: 0, transition: { duration: 0.16 } }}
             transition={{ duration: duration.panel, ease: easing.standard }}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
               <Icon name={u.icon} size={16} />
             </span>
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{u.message}</span>

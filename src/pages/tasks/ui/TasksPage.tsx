@@ -16,7 +16,7 @@ import {
   useHighlight,
 } from '@/entities/event';
 import { useDb, useQuery } from '@/shared/db';
-import { reorderIds, useToday } from '@/shared/lib';
+import { reorderIds, restoreIds, useToday } from '@/shared/lib';
 import {
   confirm,
   duration,
@@ -56,8 +56,9 @@ export function TasksPage() {
   const [query, setQuery] = useState('');
   const [renaming, setRenaming] = useState<Group | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // 순서 변경 모드인 그룹(한 번에 하나). 그 그룹 행에만 위·아래 화살표가 나온다. 완료 필터는 끝낸 순서라 옮기지 않는다
-  const [reorderId, setReorderId] = useState<string | null>(null);
+  // 순서 변경 모드인 그룹(한 번에 하나). 그 그룹 행에만 위·아래 화살표가 나온다. 완료 필터는 끝낸 순서라 옮기지 않는다.
+  // before는 모드를 켰을 때의 그룹 전체 순서. 취소하면 이 순서로 되돌린다
+  const [reorder, setReorder] = useState<{ id: string; before: string[] } | null>(null);
   // FR-01: 방금 저장한 할 일이 보이도록 필터·검색을 풀어 둔다(렌더 중 상태 조정). 접어 둔 그룹은 접힌 채로 둔다
   const highlight = useHighlight('/tasks');
   const [seen, setSeen] = useState<string | undefined>();
@@ -104,6 +105,16 @@ export function TasksPage() {
       to,
     );
     setOrder(db, ids);
+  };
+  // 완료해서 숨은 할 일의 자리도 그대로 돌아오게 sort_order만으로 줄 세운다
+  const orderOf = (groupId: string | null) =>
+    allEvents
+      .filter((e) => e.group_id === groupId)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((e) => e.id);
+  const cancelReorder = (groupId: string | null, before: string[]) => {
+    setOrder(db, restoreIds(orderOf(groupId), before));
+    setReorder(null);
   };
 
   // 그룹 머리 길게 누르기: 목록형 메뉴(이름 바꾸기·그룹 삭제). 삭제는 확인을 한 번 더 받고, 할 일은 그룹 없음으로 옮겨 남긴다
@@ -175,7 +186,8 @@ export function TasksPage() {
           {sections.map((sec) => {
             const open = !closed[sec.id];
             const group = groups.find((g) => g.id === sec.id);
-            const reordering = reorderId === sec.id && filter !== 'done';
+            const groupId = group?.id ?? null;
+            const reordering = reorder?.id === sec.id && filter !== 'done';
             return (
               <motion.div
                 key={sec.id}
@@ -196,7 +208,12 @@ export function TasksPage() {
                     open &&
                     filter !== 'done' &&
                     (reordering || sec.items.length > 1) && (
-                      <ReorderButton section={sec.name} on={reordering} onClick={() => setReorderId(reordering ? null : sec.id)} />
+                      <ReorderButton
+                        section={sec.name}
+                        on={reordering}
+                        onClick={() => setReorder(reordering ? null : { id: sec.id, before: orderOf(groupId) })}
+                        onCancel={() => reorder && cancelReorder(groupId, reorder.before)}
+                      />
                     )
                   }
                 >
@@ -211,7 +228,7 @@ export function TasksPage() {
                     highlight={open ? highlight : undefined}
                     scrollRef={scrollRef}
                     reordering={reordering}
-                    onReorder={filter === 'done' ? undefined : (from, to) => reorderIn(group?.id ?? null, sec.items, from, to)}
+                    onReorder={filter === 'done' ? undefined : (from, to) => reorderIn(groupId, sec.items, from, to)}
                   />
                 </GroupCard>
               </motion.div>

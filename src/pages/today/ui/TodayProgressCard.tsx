@@ -66,8 +66,9 @@ export function TodayProgressCard({
   return (
     // 파편이 카드 밖 위·아래 카드 위로 보이게 z-10
     <div ref={card} className="relative z-10">
-      <div className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-card">
-        <h2 className="truncate text-lg font-semibold">{title}</h2>
+      <div className="rounded-3xl bg-card px-4 pb-4 shadow-card">
+        {/* 다른 카드의 ListHeader와 같은 52px 줄 */}
+        <h2 className="truncate py-3.5 text-lg font-semibold">{title}</h2>
         <div className="flex items-center gap-5">
           <ProgressRings
             habitsDone={habitsDone}

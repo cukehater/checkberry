@@ -33,7 +33,7 @@ import {
   toggleHabitLog,
 } from '@/entities/habit';
 import { useDb, useQuery } from '@/shared/db';
-import { addDays, reorderIds, toDateStr, useSettledOrder, useToday, weekday, WEEKDAY_KO } from '@/shared/lib';
+import { addDays, reorderIds, restoreIds, toDateStr, useSettledOrder, useToday, weekday, WEEKDAY_KO } from '@/shared/lib';
 import {
   duration,
   easing,
@@ -70,8 +70,10 @@ export function TodayPage() {
   const events = useQuery<EventRow>(EVENT_SQL.events);
   const highlight = useHighlight('/');
   const scrollRef = useRef<HTMLDivElement>(null);
-  // 순서 변경 모드인 카드(한 번에 하나). 그 카드의 습관 타일이나 '오늘 할 일' 행에만 위·아래 화살표가 나온다
-  const [reordering, setReordering] = useState<'habits' | 'tasks' | null>(null);
+  // 순서 변경 모드인 카드(한 번에 하나). 그 카드의 습관 타일이나 '오늘 할 일' 행에만 위·아래 화살표가 나온다.
+  // before는 모드를 켰을 때의 전체 순서. 취소하면 이 순서로 되돌린다
+  const [reorder, setReorder] = useState<{ key: 'habits' | 'tasks'; before: string[] } | null>(null);
+  const reordering = reorder?.key;
 
   const doneByHabit = useMemo(() => {
     const m = new Map<string, Set<string>>();
@@ -199,10 +201,30 @@ export function TodayPage() {
   // 오늘 할 습관도, 오늘·지연 할 일도 없으면 빈 상태 카드와 바로 추가 카드만
   const nothingToday = habits.length === 0 && todays.length === 0 && overdue.length === 0;
 
+  // 완료한 할 일의 자리도 그대로 돌아오게 완료 여부는 보지 않고 줄 세운다
+  const orderOf = (key: 'habits' | 'tasks') =>
+    key === 'habits'
+      ? allHabits.map((h) => h.id)
+      : [...todays].sort((a, b) => a.today_order - b.today_order || a.sort_order - b.sort_order).map((e) => e.id);
+  const cancelReorder = (key: 'habits' | 'tasks', before: string[]) => {
+    const ids = restoreIds(orderOf(key), before);
+    if (key === 'habits') setHabitOrder(db, ids);
+    else setOrder(db, ids, 'today_order');
+    setReorder(null);
+  };
   // 옮길 것이 둘 이상일 때만. 모드를 켠 채 줄어들어도 끝낼 수 있게 남겨 둔다
   const reorderButton = (key: 'habits' | 'tasks', section: string, movable: number) => {
     const on = reordering === key;
-    return (on || movable > 1) && <ReorderButton section={section} on={on} onClick={() => setReordering(on ? null : key)} />;
+    return (
+      (on || movable > 1) && (
+        <ReorderButton
+          section={section}
+          on={on}
+          onClick={() => setReorder(on ? null : { key, before: orderOf(key) })}
+          onCancel={() => reorder && cancelReorder(key, reorder.before)}
+        />
+      )
+    );
   };
   const textLink = (label: string, onClick: () => void) => (
     <button type="button" onClick={onClick} className="hit-8 min-h-9 text-sm font-semibold text-accent-ink active:opacity-60">

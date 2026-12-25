@@ -22,7 +22,7 @@ function Item({ label, desc, dot, icon, onClick }: { label: string; desc?: strin
     // 카드 안 행: 유형 아이콘 칩, 제목·설명, 오른쪽 화살표
     <button type="button" onClick={onClick} className="flex w-full items-center gap-3 text-left active:opacity-60">
       {/* 장식이라 베리를 쓰지 않고 회색 원 + 보조 글자색 */}
-      <IconChip name={icon} size={32} tone="neutral" />
+      <IconChip name={icon} tone="neutral" />
       <span className={cn('flex min-w-0 flex-1 items-center gap-2 py-3', !desc && 'min-h-14')}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-medium">{label}</span>
@@ -74,8 +74,9 @@ export function SettingsPage() {
   });
 
   return (
-    <div className="h-full overflow-y-auto bg-background px-4 pt-[calc(var(--safe-top)+8px)] pb-[calc(var(--safe-bottom)+48px)]">
-      <div className="mb-3 flex h-11 items-center">
+    <div className="h-full overflow-y-auto bg-background px-4 pt-(--status-bar) pb-[calc(var(--safe-bottom)+48px)]">
+      {/* 탭 화면 헤더(60)와 같은 줄, 큰 제목도 탭 화면과 같은 자리(--tab-content-top) */}
+      <div className="mb-5.5 flex h-15 items-center">
         <button
           type="button"
           onClick={goBack}

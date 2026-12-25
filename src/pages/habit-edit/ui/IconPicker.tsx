@@ -172,17 +172,17 @@ export function IconPicker({ value, onPick, onClose }: { value: string; onPick: 
         <h2 className="text-lg font-semibold">아이콘 고르기</h2>
         <IconButton name="close" size={16} onClick={onClose} label="닫기" className="-mr-0.5" />
       </div>
-      <div className="shrink-0 px-4 pt-2 pb-3">
+      <div className="shrink-0 px-4 py-2">
         <SearchField value={query} onValueChange={setQuery} placeholder="찾기 (예: 운동, workout)" aria-label="아이콘 찾기" />
       </div>
       {/* 검색 중 키보드 높이만큼 아래를 비워 결과 마지막 줄까지 올려 볼 수 있다 */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(var(--keyboard)+40px)]">
         {!q && recent.length > 0 && (
-          <div className="pb-2">
-            <h3 className="px-2 pb-1 text-sm font-semibold">최근 사용</h3>
+          <>
+            <h3 className="px-2 pt-3 pb-1 text-sm font-semibold">최근 사용</h3>
             {grid(recent)}
-            <h3 className="px-2 pt-3 text-sm font-semibold">전체</h3>
-          </div>
+            <h3 className="px-2 pt-3 pb-1 text-sm font-semibold">전체</h3>
+          </>
         )}
         {shown.length ? grid(shown) : <p className="py-10 text-center text-sm text-muted">찾는 아이콘이 없어요.</p>}
       </div>

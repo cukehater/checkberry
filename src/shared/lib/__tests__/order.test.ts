@@ -1,4 +1,4 @@
-import { reorderIds } from '../order';
+import { reorderIds, restoreIds } from '../order';
 
 describe('reorderIds', () => {
   const full = ['a', 'b', 'c', 'd', 'e'];
@@ -14,5 +14,14 @@ describe('reorderIds', () => {
     expect(reorderIds(full, ['a', 'c', 'e'], 2, 0)).toEqual(['e', 'a', 'b', 'c', 'd']);
     // a를 c 자리로(아래로) → c 바로 뒤
     expect(reorderIds(full, ['a', 'c', 'e'], 0, 1)).toEqual(['b', 'c', 'a', 'd', 'e']);
+  });
+});
+
+describe('restoreIds', () => {
+  test('편집 전 순서로 되돌린다', () => {
+    expect(restoreIds(['c', 'a', 'b'], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+  });
+  test('편집 중 추가한 항목은 뒤에 남기고 빠진 항목은 넣지 않는다', () => {
+    expect(restoreIds(['new', 'c', 'a'], ['a', 'b', 'c'])).toEqual(['a', 'c', 'new']);
   });
 });
